@@ -1,3 +1,4 @@
 import { mountChrome } from "./chrome";
+import "./designer.css";
 
-mountChrome({ title: "Gear Designer", nav: { label: "Play", href: "/" } });
+mountChrome({ page: "designer" });

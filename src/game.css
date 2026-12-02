@@ -1,0 +1,241 @@
+/* Game page styles, built on @noahwright/design tokens so both themes work. */
+
+:root {
+  --board: color-mix(in srgb, var(--foreground) 7%, var(--background));
+  --board-grid: color-mix(in srgb, var(--foreground) 16%, transparent);
+  --hud: color-mix(in srgb, var(--foreground) 88%, var(--background));
+  --hud-ink: var(--background);
+  --hud-muted: color-mix(in srgb, var(--background) 60%, var(--foreground));
+  --hud-raised: color-mix(in srgb, var(--hud) 82%, var(--background));
+}
+
+:root[data-theme="dark"] {
+  --hud: color-mix(in srgb, var(--background) 70%, #000);
+  --hud-ink: var(--foreground);
+  --hud-muted: color-mix(in srgb, var(--foreground) 60%, var(--background));
+  --hud-raised: color-mix(in srgb, var(--foreground) 14%, var(--background));
+}
+
+html,
+body.gears-game {
+  height: 100%;
+  overflow: hidden;
+}
+
+body.gears-game {
+  display: flex;
+  flex-direction: column;
+}
+
+#playArea {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+#gearSVG {
+  width: 100%;
+  height: 100%;
+  background-color: var(--board);
+  background-image: radial-gradient(var(--board-grid) 1px, transparent 1.4px);
+  background-size: 24px 24px;
+  cursor: crosshair;
+  user-select: none;
+  overflow: hidden;
+}
+
+/* Layers */
+.layer-0 { filter: brightness(1); }
+.layer-1 { filter: drop-shadow(0 4px 2px rgba(0, 0, 0, 0.3)); }
+.layer-2 { filter: drop-shadow(0 8px 4px rgba(0, 0, 0, 0.4)); }
+.layer-below { filter: brightness(0.5); pointer-events: none; }
+.layer-above { opacity: 0.25; pointer-events: none; }
+
+.gear-path {
+  stroke-width: 2;
+  transition: fill 0.2s;
+}
+
+.gear-hole {
+  fill: var(--board);
+  stroke: color-mix(in srgb, var(--foreground) 55%, var(--board));
+  stroke-width: 2;
+}
+
+#worldBoundary {
+  fill: none;
+  stroke: color-mix(in srgb, var(--foreground) 35%, var(--board));
+  stroke-width: 2;
+  stroke-dasharray: 10, 10;
+  pointer-events: none;
+}
+
+/* Floating score text */
+.floating-score {
+  font-family: var(--font-family-heading);
+  font-weight: 900;
+  font-size: 24px;
+  fill: var(--confirm);
+  stroke: var(--background);
+  stroke-width: 3px;
+  paint-order: stroke;
+  pointer-events: none;
+  text-anchor: middle;
+  animation: floatUp 2.5s ease-out forwards;
+  opacity: 0;
+}
+
+.floating-score.cost { fill: var(--danger); }
+
+@keyframes floatUp {
+  0% { transform: translateY(0); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translateY(-50px); opacity: 0; }
+}
+
+/* --- HUD --- */
+.hud-bg {
+  fill: var(--hud);
+  opacity: 0.94;
+  pointer-events: none;
+}
+
+.canvas-score {
+  font-family: var(--font-family-mono);
+  font-weight: 700;
+  font-size: 44px;
+  fill: var(--hud-ink);
+  pointer-events: none;
+}
+
+.canvas-score-label {
+  font-family: var(--font-family-heading);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  font-size: 13px;
+  fill: var(--hud-muted);
+  text-anchor: end;
+  pointer-events: none;
+}
+
+/* Buttons */
+.btn-group {
+  cursor: pointer;
+  pointer-events: all;
+}
+
+.btn-bg {
+  fill: var(--primary);
+  stroke: color-mix(in srgb, var(--primary) 60%, #000);
+  stroke-width: 2px;
+  transition: fill var(--duration-fast) var(--ease-in-out);
+}
+
+.btn-group:hover .btn-bg { fill: color-mix(in srgb, var(--primary) 85%, var(--foreground)); }
+.btn-group:active .btn-bg { fill: color-mix(in srgb, var(--primary) 65%, #000); }
+
+.btn-icon {
+  color: var(--background);
+  fill: none;
+  pointer-events: none;
+}
+
+.btn-label,
+.btn-arrow {
+  font-family: var(--font-family-heading);
+  font-weight: 700;
+  fill: var(--background);
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.btn-label { font-size: 11px; }
+.btn-arrow { font-size: 26px; }
+
+.btn-group.disabled { cursor: not-allowed; }
+
+.btn-group.disabled .btn-bg {
+  fill: var(--hud-raised);
+  stroke: color-mix(in srgb, var(--hud-raised) 70%, #000);
+}
+
+.btn-group.disabled .btn-icon { color: var(--hud-muted); }
+.btn-group.disabled .btn-label,
+.btn-group.disabled .btn-arrow { fill: var(--hud-muted); }
+
+.layer-display-text {
+  font-family: var(--font-family-mono);
+  font-weight: 900;
+  font-size: 44px;
+  fill: var(--warning, #eab308);
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+/* Tooltips */
+.tooltip-group {
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+
+#speedBtn:hover ~ #speedTooltip,
+#qualityBtn:hover ~ #qualityTooltip,
+#expandBtn:hover ~ #expandTooltip,
+#layerUpBtn:hover ~ #layerTooltip { opacity: 1; }
+
+.tooltip-bg {
+  fill: var(--foreground);
+  rx: 6;
+}
+
+.tooltip-text {
+  font-family: var(--font-family);
+  font-size: 12px;
+  fill: var(--background);
+  text-anchor: start;
+}
+
+.tooltip-price {
+  font-family: var(--font-family-mono);
+  font-weight: 700;
+  fill: var(--warning, #eab308);
+}
+
+/* Placement preview */
+.preview-circle {
+  stroke: var(--confirm);
+  fill: color-mix(in srgb, var(--confirm) 25%, transparent);
+  stroke-width: 3;
+  pointer-events: none;
+}
+
+.preview-circle.error {
+  stroke: var(--danger);
+  fill: color-mix(in srgb, var(--danger) 25%, transparent);
+}
+
+.preview-dot {
+  fill: var(--confirm);
+  pointer-events: none;
+}
+
+.preview-text {
+  font-family: var(--font-family-heading);
+  font-weight: 700;
+  font-size: 14px;
+  text-anchor: middle;
+  pointer-events: none;
+  fill: color-mix(in srgb, var(--confirm) 70%, var(--foreground));
+  stroke: var(--board);
+  stroke-width: 3px;
+  paint-order: stroke;
+}
+
+.preview-circle.error + .preview-text {
+  fill: color-mix(in srgb, var(--danger) 75%, var(--foreground));
+}

@@ -1,0 +1,139 @@
+.landing {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: var(--spacing-xl) var(--spacing-md) calc(var(--spacing-xl) * 2);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing-xl) * 2);
+}
+
+.landing__hero .nw-heading h1,
+.landing__hero h1 {
+  font-size: clamp(3rem, 9vw, 5.5rem);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+.landing__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-lg);
+}
+
+.landing__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.8rem 1.6rem;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--background);
+  font-family: var(--font-family-heading);
+  font-weight: 700;
+  font-size: var(--text-lg);
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  box-shadow: var(--shadow-md);
+  transition:
+    transform var(--motion-bouncy-duration, 250ms) var(--motion-bouncy-easing, ease),
+    box-shadow var(--duration-normal) var(--ease-in-out);
+}
+
+.landing__cta::after {
+  content: "→";
+  transition: transform var(--duration-normal) var(--ease-in-out);
+}
+
+.landing__cta:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+
+.landing__cta:hover::after {
+  transform: translateX(3px);
+}
+
+.landing__cta:focus-visible {
+  outline: 3px solid var(--secondary);
+  outline-offset: 3px;
+}
+
+.landing__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-lg);
+}
+
+.landing__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--spacing-lg);
+}
+
+.landing__step {
+  position: relative;
+  padding: var(--spacing-lg);
+  border-radius: var(--radius);
+  background: var(--gears-surface);
+  border: 1px solid var(--gears-border);
+}
+
+.landing__step-num {
+  display: block;
+  font-family: var(--font-family-mono);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--primary);
+  margin-bottom: var(--spacing-xs);
+}
+
+/* --- Hero illustration --- */
+
+.gear-train {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.gear-train__gear {
+  transform: rotate(var(--phase));
+  animation: gear-turn var(--duration) linear infinite;
+  fill: var(--gear-color);
+  stroke: color-mix(in srgb, var(--gear-color) 55%, var(--foreground));
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.gear-train__hub {
+  fill: none;
+  stroke: color-mix(in srgb, var(--gear-color) 60%, var(--background));
+  stroke-width: 3;
+}
+
+@keyframes gear-turn {
+  from { transform: rotate(var(--phase)); }
+  to { transform: rotate(calc(var(--phase) + var(--turn))); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gear-train__gear { animation: none; }
+}
+
+/* Larger illustration than the Hero default, and tighter hero spacing. */
+.landing__hero .nw-hero__media {
+  width: clamp(120px, 32vw, 340px);
+}
+
+.landing__hero :is(h1, h2, p) {
+  margin-block: 0;
+}
+
+.landing__footer-text {
+  margin: 0;
+  color: inherit;
+}

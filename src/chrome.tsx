@@ -8,52 +8,83 @@ import {
   ToggleIcon,
   getThemeMode,
   initThemeMode,
+  subscribeThemeMode,
   toggleThemeMode,
 } from "@noahwright/design";
 import "@noahwright/design/styles.css";
+import { gearPath } from "./gear";
 import "./chrome.css";
 
-const HOME_URL = "https://noahwright.dev";
+export const HOME_URL = "https://noahwright.dev";
 
-type SiteHeaderProps = {
-  title: string;
-  /** The sibling page to link to. */
-  nav: { label: string; href: string };
-};
+const MARK_PATH = gearPath({ teeth: 10, module: 2, tipRatio: 0.3, rootRatio: 0.48, holeRadius: 3.2 });
 
-function SiteHeader({ title, nav }: SiteHeaderProps) {
+/** The small gear logo used beside the "Gears" wordmark. */
+export function GearMark({ size = 22 }: { size?: number }) {
+  return (
+    <svg className="gears-mark" width={size} height={size} viewBox="-13 -13 26 26" aria-hidden="true">
+      <path d={MARK_PATH} fillRule="evenodd" />
+    </svg>
+  );
+}
+
+export function ThemeToggle() {
   const [isDark, setIsDark] = useState(false);
 
   useEffect(() => {
     setIsDark(getThemeMode() === "dark");
+    return subscribeThemeMode((mode) => setIsDark(mode === "dark"));
   }, []);
 
   return (
+    <ToggleIcon
+      preset="moon-sun"
+      isToggled={isDark}
+      label="Toggle dark mode"
+      onChange={() => setIsDark(toggleThemeMode() === "dark")}
+    />
+  );
+}
+
+export type SiteHeaderProps = {
+  /** Which page is rendering the header. */
+  page: "landing" | "game" | "designer";
+};
+
+/**
+ * The brand always links back to the Gears landing page. Only the landing page
+ * links out to noahwright.dev; the game and designer carry no cross-links so
+ * each stays focused on its own job.
+ */
+export function SiteHeader({ page }: SiteHeaderProps) {
+  return (
     <Header
-      left={<Link href={HOME_URL}>← noahwright.dev</Link>}
-      center={<strong className="gears-title">{title}</strong>}
+      left={
+        <a className="gears-brand" href="/" aria-label="Gears home">
+          <GearMark />
+          <span className="gears-title">Gears</span>
+        </a>
+      }
+      center={page === "designer" ? <span className="gears-page-label">Designer</span> : undefined}
       right={
         <>
-          <Link href={nav.href}>{nav.label}</Link>
-          <ToggleIcon
-            preset="moon-sun"
-            isToggled={isDark}
-            onChange={(toggled) => {
-              toggleThemeMode();
-              setIsDark(toggled);
-            }}
-          />
+          {page === "landing" && (
+            <Link href={HOME_URL} variant="subtle" motion="none">
+              noahwright.dev
+            </Link>
+          )}
+          <ThemeToggle />
         </>
       }
     />
   );
 }
 
-function SiteFooter() {
+export function SiteFooter() {
   return (
     <Footer>
-      <Text>
-        Copyright © <Link href={HOME_URL}>Noah Wright</Link> {new Date().getFullYear()}
+      <Text tone="muted">
+        © {new Date().getFullYear()} <Link href={HOME_URL}>Noah Wright</Link>
       </Text>
     </Footer>
   );

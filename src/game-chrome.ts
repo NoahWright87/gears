@@ -1,3 +1,4 @@
 import { mountChrome } from "./chrome";
+import "./game.css";
 
-mountChrome({ title: "Gears", nav: { label: "Designer", href: "/designer/" } });
+mountChrome({ page: "game" });
