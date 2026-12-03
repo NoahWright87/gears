@@ -1,0 +1,239 @@
+.landing {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: var(--spacing-xl) var(--spacing-md) calc(var(--spacing-xl) * 2);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing-xl) * 2);
+}
+
+.landing__hero .nw-heading h1,
+.landing__hero h1 {
+  font-size: clamp(3rem, 9vw, 5.5rem);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+.landing__actions {
+  margin-top: var(--spacing-lg);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-md);
+}
+
+.landing__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 8rem;
+  padding: 0.8rem 1.8rem;
+  border-radius: 999px;
+  color: var(--background);
+  font-family: var(--font-family-heading);
+  font-weight: 700;
+  font-size: var(--text-lg);
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  box-shadow: var(--shadow-md);
+  transition:
+    transform var(--motion-bouncy-duration, 250ms) var(--motion-bouncy-easing, ease),
+    box-shadow var(--duration-normal) var(--ease-in-out),
+    background var(--duration-fast) var(--ease-in-out);
+}
+
+.landing__btn--play { background: var(--gears-orange); }
+.landing__btn--design { background: var(--secondary); }
+
+.landing__btn:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+
+.landing__btn--play:hover { background: color-mix(in srgb, var(--gears-orange) 88%, var(--foreground)); }
+.landing__btn--design:hover { background: color-mix(in srgb, var(--secondary) 88%, var(--foreground)); }
+
+.landing__btn:focus-visible {
+  outline: 3px solid var(--foreground);
+  outline-offset: 3px;
+}
+
+.landing__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-lg);
+}
+
+/* --- Hero illustration --- */
+
+.gear-train {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.gear-train__gear {
+  transform: rotate(var(--phase));
+  animation: gear-turn var(--duration) linear infinite;
+  fill: var(--gear-color);
+  stroke: color-mix(in srgb, var(--gear-color) 55%, var(--foreground));
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.gear-train__hub {
+  fill: none;
+  stroke: color-mix(in srgb, var(--gear-color) 60%, var(--background));
+  stroke-width: 3;
+}
+
+@keyframes gear-turn {
+  from { transform: rotate(var(--phase)); }
+  to { transform: rotate(calc(var(--phase) + var(--turn))); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gear-train__gear { animation: none; }
+}
+
+/* Larger illustration than the Hero default, and tighter hero spacing. */
+.landing__hero .nw-hero__media {
+  width: clamp(120px, 32vw, 340px);
+}
+
+.landing__hero :is(h1, h2, p) {
+  margin-block: 0;
+}
+
+.landing__footer-text {
+  margin: 0;
+  color: inherit;
+}
+
+/* --- "What is Gears?" loop --- */
+
+.flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3rem minmax(0, 1fr);
+  grid-template-rows: auto 3rem auto;
+  align-items: center;
+  justify-items: center;
+  max-width: 46rem;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.flow__block {
+  margin: 0;
+  width: 100%;
+  border-radius: var(--radius);
+  background: var(--gears-surface);
+  border: 1px solid var(--gears-border);
+  overflow: hidden;
+}
+
+.flow__scene {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 5 / 3;
+}
+
+.flow__label {
+  padding: var(--spacing-sm) var(--spacing-md) var(--spacing-md);
+  text-align: center;
+  font-family: var(--font-family-heading);
+  font-weight: 700;
+  font-size: var(--text-lg);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.flow__arrow {
+  width: 2.5rem;
+  height: 2.5rem;
+  display: grid;
+  place-items: center;
+}
+
+.flow__arrow svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.flow__arrow-line,
+.flow__arrow-head {
+  fill: none;
+  stroke: var(--gears-muted);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.flow__arrow-line {
+  stroke-dasharray: 4 6;
+  animation: flow-dash 0.8s linear infinite;
+}
+
+@keyframes flow-dash {
+  to { stroke-dashoffset: -10; }
+}
+
+.flow__gear {
+  fill: var(--gears-orange);
+  stroke: color-mix(in srgb, var(--gears-orange) 55%, var(--foreground));
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+.flow__gear--plain {
+  fill: color-mix(in srgb, var(--foreground) 35%, var(--background));
+  stroke: color-mix(in srgb, var(--foreground) 55%, var(--background));
+}
+
+.flow__gear--purple {
+  fill: var(--secondary);
+  stroke: color-mix(in srgb, var(--secondary) 55%, var(--foreground));
+}
+
+.flow__gear--fancy {
+  fill: url(#flow-fancy);
+  stroke: color-mix(in srgb, var(--gears-orange) 40%, var(--foreground));
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--gears-orange) 70%, transparent));
+}
+
+.flow__sparkle {
+  fill: var(--gears-accent);
+}
+
+.flow__coin {
+  fill: var(--confirm);
+  font-family: var(--font-family-heading);
+  font-weight: 900;
+  text-anchor: middle;
+  stroke: var(--gears-surface);
+  stroke-width: 3px;
+  paint-order: stroke;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow__arrow-line { animation: none; }
+}
+
+@media (max-width: 480px) {
+  .flow {
+    grid-template-columns: minmax(0, 1fr) 1.75rem minmax(0, 1fr);
+    grid-template-rows: auto 1.75rem auto;
+  }
+
+  .flow__arrow {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .flow__label {
+    font-size: var(--text-sm);
+  }
+}

@@ -1,4 +1,66 @@
+/* Shared chrome for every Gears page, built on @noahwright/design tokens. */
+
+:root {
+  /* Gears-specific tokens, derived from the design-system palette. */
+  --gears-surface: color-mix(in srgb, var(--foreground) 4%, var(--background));
+  --gears-surface-strong: color-mix(in srgb, var(--foreground) 9%, var(--background));
+  --gears-border: color-mix(in srgb, var(--foreground) 14%, transparent);
+  --gears-muted: color-mix(in srgb, var(--foreground) 62%, var(--background));
+  --gears-accent: var(--warning, #eab308);
+  /* Brand colour. */
+  --gears-orange: #ea580c;
+}
+
+:root[data-theme="dark"] {
+  --gears-orange: #fb923c;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-family);
+}
+
+.gears-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+
 .gears-title {
-  letter-spacing: 0.2em;
+  font-family: var(--font-family-heading);
+  font-weight: 900;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
+}
+
+.gears-mark {
+  fill: var(--gears-orange);
+  transition: transform var(--duration-slow) var(--ease-bounce);
+}
+
+.gears-brand:hover .gears-mark {
+  transform: rotate(36deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gears-mark { transition: none; }
+}
+
+.gears-page-label {
+  font-family: var(--font-family-heading);
+  font-weight: 600;
+  color: var(--gears-muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: var(--text-sm);
+}
+
+/* Full-screen tool pages: drop the design system's reserved scrollbar gutters. */
+html:has(body.gears-game),
+html:has(body.gears-designer) {
+  scrollbar-gutter: auto;
 }

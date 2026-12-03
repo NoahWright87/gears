@@ -1,0 +1,288 @@
+/* Game page styles, built on @noahwright/design tokens so both themes work. */
+
+:root {
+  --board: color-mix(in srgb, var(--foreground) 7%, var(--background));
+  --board-grid: color-mix(in srgb, var(--foreground) 16%, transparent);
+  --hud: color-mix(in srgb, var(--foreground) 88%, var(--background));
+  --hud-ink: var(--background);
+  --hud-muted: color-mix(in srgb, var(--background) 60%, var(--foreground));
+  --hud-raised: color-mix(in srgb, var(--hud) 82%, var(--background));
+}
+
+/* The HUD is a dark bar in light mode too. */
+
+:root[data-theme="dark"] {
+  --hud: color-mix(in srgb, var(--background) 70%, #000);
+  --hud-ink: var(--foreground);
+  --hud-muted: color-mix(in srgb, var(--foreground) 60%, var(--background));
+  --hud-raised: color-mix(in srgb, var(--foreground) 14%, var(--background));
+}
+
+html,
+body.gears-game {
+  height: 100%;
+  overflow: hidden;
+}
+
+body.gears-game {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+#playArea {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+#gearSVG {
+  width: 100%;
+  height: 100%;
+  background-color: var(--board);
+  background-image: radial-gradient(var(--board-grid) 1px, transparent 1.4px);
+  background-size: 24px 24px;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none; /* touches drive placement, not scrolling */
+  overflow: hidden;
+}
+
+/* Layers */
+.layer-0 { filter: brightness(1); }
+.layer-1 { filter: drop-shadow(0 4px 2px rgba(0, 0, 0, 0.3)); }
+.layer-2 { filter: drop-shadow(0 8px 4px rgba(0, 0, 0, 0.4)); }
+.layer-below { filter: brightness(0.5); pointer-events: none; }
+.layer-above { opacity: 0.25; pointer-events: none; }
+
+.gear-path {
+  stroke-width: 2;
+  transition: fill 0.2s;
+}
+
+.gear-hole {
+  fill: var(--board);
+  stroke: color-mix(in srgb, var(--foreground) 55%, var(--board));
+  stroke-width: 2;
+}
+
+#worldBoundary {
+  fill: none;
+  stroke: color-mix(in srgb, var(--foreground) 35%, var(--board));
+  stroke-width: 2;
+  stroke-dasharray: 10, 10;
+  pointer-events: none;
+}
+
+/* Floating score text */
+.floating-score {
+  font-family: var(--font-family-heading);
+  font-weight: 900;
+  font-size: 24px;
+  fill: var(--confirm);
+  stroke: var(--background);
+  stroke-width: 3px;
+  paint-order: stroke;
+  pointer-events: none;
+  text-anchor: middle;
+  animation: floatUp 2.5s ease-out forwards;
+  opacity: 0;
+}
+
+.floating-score.cost { fill: var(--danger); }
+
+@keyframes floatUp {
+  0% { transform: translateY(0); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translateY(-50px); opacity: 0; }
+}
+
+/* --- HUD (HTML bar pinned to the bottom of the screen) --- */
+.hud {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  grid-template-areas: "upgrades layers funds";
+  align-items: center;
+  gap: var(--spacing-md);
+  padding: var(--spacing-sm) var(--spacing-md);
+  padding-bottom: max(var(--spacing-sm), env(safe-area-inset-bottom));
+  background: var(--hud);
+  color: var(--hud-ink);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.hud__upgrades { grid-area: upgrades; display: flex; gap: var(--spacing-sm); }
+.hud__layers { grid-area: layers; display: flex; align-items: center; gap: var(--spacing-sm); }
+
+.hud__funds {
+  grid-area: funds;
+  justify-self: end;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1;
+}
+
+.hud__funds-label {
+  font-family: var(--font-family-heading);
+  font-weight: 600;
+  font-size: var(--text-xs);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--hud-muted);
+}
+
+.hud__funds-value {
+  font-family: var(--font-family-mono);
+  font-weight: 700;
+  font-size: 2rem;
+  margin-top: 0.2rem;
+}
+
+.hud__layer {
+  min-width: 3.5ch;
+  text-align: center;
+  font-family: var(--font-family-mono);
+  font-weight: 900;
+  font-size: 1.75rem;
+  color: var(--warning, #eab308);
+}
+
+.hud-btn {
+  position: relative;
+  width: 3.75rem;
+  height: 3.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  padding: 0;
+  border: 2px solid color-mix(in srgb, var(--primary) 60%, #000);
+  border-radius: 0.6rem;
+  background: var(--primary);
+  color: var(--background);
+  font-family: var(--font-family-heading);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background var(--duration-fast) var(--ease-in-out), transform var(--duration-fast) var(--ease-in-out);
+}
+
+.hud-btn:hover { background: color-mix(in srgb, var(--primary) 85%, var(--foreground)); }
+.hud-btn:active { transform: translateY(1px); background: color-mix(in srgb, var(--primary) 65%, #000); }
+.hud-btn:focus-visible { outline: 3px solid var(--warning, #eab308); outline-offset: 2px; }
+
+.hud-btn__icon {
+  width: 1.4rem;
+  height: 1.4rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hud-btn__label { font-size: 0.7rem; font-weight: 700; line-height: 1; }
+
+.hud-btn__cost {
+  font-family: var(--font-family-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0.85;
+}
+
+.hud-btn__cost:empty { display: none; }
+
+.hud-btn__arrow { font-size: 1.5rem; font-weight: 700; line-height: 1; }
+
+.hud-btn.disabled {
+  cursor: not-allowed;
+  background: var(--hud-raised);
+  border-color: color-mix(in srgb, var(--hud-raised) 70%, #000);
+  color: var(--hud-muted);
+}
+
+/* Hover name label for mouse users. */
+.hud-btn[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 0.5rem);
+  left: 50%;
+  translate: -50% 0;
+  padding: 0.3rem 0.55rem;
+  border-radius: 0.35rem;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-in-out);
+}
+
+@media (hover: hover) {
+  .hud-btn[data-tip]:hover::after { opacity: 1; }
+}
+
+/* Phones: funds + layers on top, upgrades below. */
+@media (max-width: 640px) {
+  .hud {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "layers funds"
+      "upgrades upgrades";
+    row-gap: var(--spacing-sm);
+  }
+
+  .hud__upgrades { justify-content: space-between; }
+  .hud__upgrades .hud-btn { flex: 1; max-width: 6rem; }
+  .hud-btn { height: 3.5rem; }
+  .hud-btn--layer { width: 3rem; }
+  .hud__funds-value { font-size: 1.6rem; }
+}
+
+/* Placement preview */
+.preview-circle {
+  stroke: var(--confirm);
+  fill: color-mix(in srgb, var(--confirm) 25%, transparent);
+  stroke-width: 3;
+  pointer-events: none;
+}
+
+.preview-circle.error {
+  stroke: var(--danger);
+  fill: color-mix(in srgb, var(--danger) 25%, transparent);
+}
+
+.preview-dot {
+  fill: var(--confirm);
+  pointer-events: none;
+}
+
+.preview-text {
+  font-family: var(--font-family-heading);
+  font-weight: 700;
+  font-size: 14px;
+  text-anchor: middle;
+  pointer-events: none;
+  fill: color-mix(in srgb, var(--confirm) 70%, var(--foreground));
+  stroke: var(--board);
+  stroke-width: 3px;
+  paint-order: stroke;
+}
+
+.preview-circle.error + .preview-text {
+  fill: color-mix(in srgb, var(--danger) 75%, var(--foreground));
+}

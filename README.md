@@ -12,9 +12,13 @@ npm run dev      # local dev server
 npm run build    # production build into dist/
 ```
 
-Pages: the game at `/` and the designer at `/designer/`.
+Pages:
 
-Both pages share a header built from [`@noahwright/design`](https://github.com/NoahWright87/design) (home link back to https://noahwright.dev, light/dark toggle). The shared chrome lives in `src/chrome.tsx`; the game and designer logic is still inline in each page's HTML.
+- `/`: landing page (React, `src/landing/`) introducing the game and the designer.
+- `/play/`: the game (`play/index.html`).
+- `/designer/`: the gear designer (`designer/index.html`).
+
+Every page is styled with [`@noahwright/design`](https://github.com/NoahWright87/design): its tokens, Wright Sans headings and light/dark theme. The shared header lives in `src/chrome.tsx`. Its gear logo links back to the landing page; the game and designer have no cross-links. The landing page footer links to https://noahwright.dev. Page styles live in `src/game.css` and `src/designer.css`. The game and designer logic is still inline in each page's HTML.
 
 ## Deploy
 
@@ -30,4 +34,4 @@ The designer at `designer/index.html` (served at `/designer/`) lets you design c
 - Visuals: hue and stroke color
 - Export: copy the gear path or download a minimal SVG
 
-Open `/designer/` or use the "Designer" link in the game header.
+Open `/designer/` or pick it from the landing page.

@@ -3,182 +3,141 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gear Designer</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    html, body { height: 100%; }
-    :root { --sidebar-width: 360px; --header-height: 56px; }
-    .canvas { background: #e5e7eb; }
-    .section h3 { letter-spacing: .06em; }
-    .value-pill { min-width: 3rem; text-align: right; }
-    .range { width: 100%; }
-    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
-    /* prevent text selection while dragging ranges quickly */
-    * { user-select: none; }
-  </style>
-  <script>
-    tailwind.config = {
-      theme: { extend: { fontFamily: { sans: ['Inter','ui-sans-serif','system-ui','Segoe UI','Roboto','Helvetica','Arial','Noto Sans','Apple Color Emoji','Segoe UI Emoji'] } } }
-    }
-  </script>
+  <title>Gear Designer · Gears</title>
   <script type="module" src="/src/designer-chrome.ts"></script>
 </head>
-<body class="min-h-screen bg-gray-100 text-gray-900">
+<body class="gears-designer">
   <!-- Shared site header (design system), mounted by src/designer-chrome.ts -->
   <div id="site-header"></div>
 
-  <main class="grid" style="grid-template-columns: minmax(280px, var(--sidebar-width)) 1fr; min-height: calc(100vh - var(--header-height));">
+  <main class="designer">
     <!-- Controls -->
-    <aside class="border-r border-gray-200 bg-white overflow-auto" id="panel">
-      <div class="p-4 space-y-6">
-        <div class="flex justify-end">
-          <a class="px-3 py-1 rounded bg-gray-700 hover:bg-gray-600 text-white text-sm" href="#" id="btnReset">Reset</a>
+    <aside class="designer__panel" id="panel" aria-label="Gear settings">
+      <section class="designer__section">
+        <div class="designer__section-head">
+          <h3>Geometry</h3>
+          <button type="button" class="designer__btn designer__btn--ghost" id="btnReset">Reset</button>
         </div>
-        <!-- Geometry -->
-        <section class="section">
-          <h3 class="text-xs font-bold text-gray-500 mb-3">GEAR GEOMETRY</h3>
 
-          <div class="mb-4">
-            <label class="text-sm font-medium flex items-center justify-between">Teeth <span class="value-pill text-gray-700" id="vTeeth">24</span></label>
-            <input id="teeth" type="range" min="4" max="180" step="1" value="24" class="range" />
-          </div>
+        <div class="designer__field">
+          <label for="teeth">Teeth <output id="vTeeth">24</output></label>
+          <input id="teeth" type="range" min="4" max="180" step="1" value="24" />
+        </div>
+        <div class="designer__field">
+          <label for="module">Module <output id="vModule">8</output></label>
+          <input id="module" type="range" min="2" max="20" step="0.5" value="8" />
+        </div>
+        <div class="designer__field">
+          <label for="toothWidthRatio">Tooth width ratio <output id="vTWR">0.40</output></label>
+          <input id="toothWidthRatio" type="range" min="0.15" max="0.7" step="0.01" value="0.40" />
+        </div>
+        <div class="designer__field">
+          <label for="addendum">Addendum (tip height) <output id="vAdd">8</output></label>
+          <input id="addendum" type="range" min="1" max="24" step="0.5" value="8" />
+        </div>
+        <div class="designer__field">
+          <label for="valleyDepth">Valley depth <output id="vValley">9.6</output></label>
+          <input id="valleyDepth" type="range" min="1" max="30" step="0.5" value="9.6" />
+        </div>
+      </section>
 
-          <div class="mb-4">
-            <label class="text-sm font-medium flex items-center justify-between">Module <span class="value-pill" id="vModule">8</span></label>
-            <input id="module" type="range" min="2" max="20" step="0.5" value="8" class="range" />
+      <section class="designer__section">
+        <div class="designer__section-head"><h3>Hub &amp; hole</h3></div>
+        <div class="designer__row">
+          <div class="designer__field">
+            <label for="hubShape">Hub shape</label>
+            <select id="hubShape">
+              <option value="circle">Circle</option>
+              <option value="rounded-square">Rounded square</option>
+              <option value="square">Square</option>
+              <option value="hexagon">Hexagon</option>
+            </select>
           </div>
+          <div class="designer__field">
+            <label for="holeShape">Hole shape</label>
+            <select id="holeShape">
+              <option value="circle">Circle</option>
+              <option value="square">Square</option>
+              <option value="rounded-square">Rounded square</option>
+              <option value="hexagon">Hexagon</option>
+            </select>
+          </div>
+        </div>
+        <div class="designer__field">
+          <label for="hubRadius">Hub radius <output id="vHub">60</output></label>
+          <input id="hubRadius" type="range" min="0" max="200" step="1" value="60" />
+        </div>
+        <div class="designer__field">
+          <label for="holeRadius">Hole radius <output id="vHole">20</output></label>
+          <input id="holeRadius" type="range" min="0" max="120" step="1" value="20" />
+        </div>
+      </section>
 
-          <div class="mb-4">
-            <label class="text-sm font-medium flex items-center justify-between">Tooth Width Ratio <span class="value-pill" id="vTWR">0.40</span></label>
-            <input id="toothWidthRatio" type="range" min="0.15" max="0.7" step="0.01" value="0.40" class="range" />
+      <section class="designer__section">
+        <div class="designer__section-head"><h3>Cutouts</h3></div>
+        <div class="designer__row">
+          <div class="designer__field">
+            <label for="cutoutStyle">Style</label>
+            <select id="cutoutStyle">
+              <option value="none">None</option>
+              <option value="radial-circles">Radial circles</option>
+              <option value="radial-squares">Radial squares</option>
+              <option value="spokes">Spokes</option>
+              <option value="star">Star</option>
+            </select>
           </div>
+          <div class="designer__field">
+            <label for="cutoutCount">Count <output id="vCutoutCount">8</output></label>
+            <input id="cutoutCount" type="range" min="0" max="24" step="1" value="8" />
+          </div>
+        </div>
+        <div class="designer__field">
+          <label for="cutoutSize">Cutout size <output id="vCutoutSize">16</output></label>
+          <input id="cutoutSize" type="range" min="2" max="80" step="1" value="16" />
+        </div>
+        <div class="designer__field">
+          <label for="cutoutRingRatio">Cutout ring (ratio) <output id="vCutoutRing">0.60</output></label>
+          <input id="cutoutRingRatio" type="range" min="0.2" max="0.9" step="0.01" value="0.60" />
+        </div>
+      </section>
 
-          <div class="mb-4">
-            <label class="text-sm font-medium flex items-center justify-between">Addendum (tip height) <span class="value-pill" id="vAdd">8</span></label>
-            <input id="addendum" type="range" min="1" max="24" step="0.5" value="8" class="range" />
+      <section class="designer__section">
+        <div class="designer__section-head"><h3>Visuals</h3></div>
+        <div class="designer__row">
+          <div class="designer__field">
+            <label for="hue">Hue <output id="vHue">200</output></label>
+            <input id="hue" type="range" min="0" max="360" step="1" value="200" class="designer__hue" />
           </div>
+          <div class="designer__field">
+            <label for="stroke">Stroke</label>
+            <input id="stroke" type="color" value="#1f2937" />
+          </div>
+        </div>
+      </section>
 
-          <div>
-            <label class="text-sm font-medium flex items-center justify-between">Valley Depth <span class="value-pill" id="vValley">9.6</span></label>
-            <input id="valleyDepth" type="range" min="1" max="30" step="0.5" value="9.6" class="range" />
-          </div>
-        </section>
-
-        <!-- Hub & Hole -->
-        <section class="section">
-          <h3 class="text-xs font-bold text-gray-500 mb-3">HUB & HOLE</h3>
-          <div class="grid grid-cols-2 gap-3 mb-3">
-            <div>
-              <label class="text-xs uppercase tracking-wide text-gray-500">Hub Shape</label>
-              <select id="hubShape" class="w-full mt-1 rounded border-gray-300"> 
-                <option value="circle">Circle</option>
-                <option value="rounded-square">Rounded Square</option>
-                <option value="square">Square</option>
-                <option value="hexagon">Hexagon</option>
-              </select>
-            </div>
-            <div>
-              <label class="text-xs uppercase tracking-wide text-gray-500">Hole Shape</label>
-              <select id="holeShape" class="w-full mt-1 rounded border-gray-300"> 
-                <option value="circle">Circle</option>
-                <option value="square">Square</option>
-                <option value="rounded-square">Rounded Square</option>
-                <option value="hexagon">Hexagon</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="mb-3">
-            <label class="text-sm font-medium flex items-center justify-between">Hub Radius <span class="value-pill" id="vHub">60</span></label>
-            <input id="hubRadius" type="range" min="0" max="200" step="1" value="60" class="range" />
-          </div>
-
-          <div>
-            <label class="text-sm font-medium flex items-center justify-between">Hole Radius <span class="value-pill" id="vHole">20</span></label>
-            <input id="holeRadius" type="range" min="0" max="120" step="1" value="20" class="range" />
-          </div>
-        </section>
-
-        <!-- Cutouts -->
-        <section class="section">
-          <h3 class="text-xs font-bold text-gray-500 mb-3">CUTOUTS</h3>
-          <div class="grid grid-cols-2 gap-3 mb-3">
-            <div>
-              <label class="text-xs uppercase tracking-wide text-gray-500">Style</label>
-              <select id="cutoutStyle" class="w-full mt-1 rounded border-gray-300"> 
-                <option value="none">None</option>
-                <option value="radial-circles">Radial Circles</option>
-                <option value="radial-squares">Radial Squares</option>
-                <option value="spokes">Spokes</option>
-                <option value="star">Star</option>
-              </select>
-            </div>
-            <div>
-              <label class="text-xs uppercase tracking-wide text-gray-500">Count</label>
-              <input id="cutoutCount" type="range" min="0" max="24" step="1" value="8" class="range mt-2" />
-              <div class="text-right text-xs text-gray-600" id="vCutoutCount">8</div>
-            </div>
-          </div>
-
-          <div class="mb-3">
-            <label class="text-sm font-medium flex items-center justify-between">Cutout Size <span class="value-pill" id="vCutoutSize">16</span></label>
-            <input id="cutoutSize" type="range" min="2" max="80" step="1" value="16" class="range" />
-          </div>
-
-          <div>
-            <label class="text-sm font-medium flex items-center justify-between">Cutout Ring (ratio) <span class="value-pill" id="vCutoutRing">0.60</span></label>
-            <input id="cutoutRingRatio" type="range" min="0.2" max="0.9" step="0.01" value="0.60" class="range" />
-          </div>
-        </section>
-
-        <!-- Visuals -->
-        <section class="section">
-          <h3 class="text-xs font-bold text-gray-500 mb-3">VISUALS</h3>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="text-xs uppercase tracking-wide text-gray-500">Hue</label>
-              <input id="hue" type="range" min="0" max="360" step="1" value="200" class="range mt-2" />
-              <div class="text-right text-xs text-gray-600" id="vHue">200</div>
-            </div>
-            <div>
-              <label class="text-xs uppercase tracking-wide text-gray-500">Stroke</label>
-              <input id="stroke" type="color" value="#1f2937" class="w-full h-9 mt-1 rounded border border-gray-300" />
-            </div>
-          </div>
-        </section>
-
-        <!-- Export -->
-        <section class="section">
-          <h3 class="text-xs font-bold text-gray-500 mb-3">EXPORT</h3>
-          <div class="flex gap-2">
-            <button id="btnCopyPath" class="px-3 py-2 rounded bg-gray-800 text-white text-sm hover:bg-gray-700">Copy SVG Path</button>
-            <button id="btnDownloadSVG" class="px-3 py-2 rounded bg-indigo-600 text-white text-sm hover:bg-indigo-500">Download SVG</button>
-            <button id="btnRandom" class="px-3 py-2 rounded bg-amber-500 text-white text-sm hover:bg-amber-400">Random</button>
-          </div>
-          <p class="text-xs text-gray-500 mt-2">Path data and a minimal standalone SVG are generated from your current settings.</p>
-        </section>
-      </div>
+      <section class="designer__section">
+        <div class="designer__section-head"><h3>Export</h3></div>
+        <div class="designer__actions">
+          <button type="button" id="btnDownloadSVG" class="designer__btn designer__btn--primary">Download SVG</button>
+          <button type="button" id="btnCopyPath" class="designer__btn">Copy SVG Path</button>
+          <button type="button" id="btnRandom" class="designer__btn designer__btn--ghost">Random</button>
+        </div>
+        <p class="designer__hint">Path data and a minimal standalone SVG are generated from your current settings.</p>
+      </section>
     </aside>
 
     <!-- Preview -->
-    <section class="relative">
-      <svg id="svg" class="canvas w-full h-full" viewBox="-320 -320 640 640" aria-label="Gear Preview" oncontextmenu="return false">
+    <section class="designer__stage">
+      <svg id="svg" class="designer__canvas" viewBox="-320 -320 640 640" aria-label="Gear preview" oncontextmenu="return false">
         <defs>
           <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
             <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#000" flood-opacity="0.25"/>
           </filter>
-          <!-- Light grid pattern -->
-          <pattern id="gridPattern" patternUnits="userSpaceOnUse" width="40" height="40">
-            <rect width="40" height="40" fill="#f3f4f6" />
-            <path d="M 40 0 L 0 0 0 40" stroke="#d1d5db" stroke-width="1" />
-          </pattern>
           <!-- Dynamic mask to punch transparent holes -->
           <mask id="gearMask" maskUnits="userSpaceOnUse" x="-320" y="-320" width="640" height="640">
             <g id="maskRoot"></g>
           </mask>
         </defs>
-        <!-- Background grid -->
-        <rect x="-320" y="-320" width="640" height="640" fill="url(#gridPattern)" />
         <g id="gearGroup" filter="url(#shadow)" mask="url(#gearMask)">
           <path id="gearPath" d="" fill="#60a5fa" stroke="#1f2937" stroke-width="2" />
           <!-- Hub -->
@@ -186,16 +145,14 @@
         </g>
       </svg>
 
-      <!-- Tiny legend -->
-      <div class="absolute bottom-3 right-3 bg-white/80 backdrop-blur px-3 py-2 rounded shadow text-xs code">
-        <div><span class="text-gray-500">Pitch R:</span> <span id="dbgPitch">-</span></div>
-        <div><span class="text-gray-500">Outer R:</span> <span id="dbgOuter">-</span></div>
-        <div><span class="text-gray-500">Base R:</span> <span id="dbgBase">-</span></div>
-      </div>
+      <!-- Measurements -->
+      <dl class="designer__legend">
+        <div><dt>Pitch R</dt><dd id="dbgPitch">-</dd></div>
+        <div><dt>Outer R</dt><dd id="dbgOuter">-</dd></div>
+        <div><dt>Base R</dt><dd id="dbgBase">-</dd></div>
+      </dl>
     </section>
   </main>
-
-  <div id="site-footer"></div>
 
   <script>
     // State

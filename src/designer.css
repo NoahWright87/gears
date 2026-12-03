@@ -1,0 +1,236 @@
+/* Gear designer layout and controls, built on @noahwright/design tokens. */
+
+html,
+body.gears-designer {
+  height: 100%;
+}
+
+body.gears-designer {
+  display: flex;
+  flex-direction: column;
+}
+
+.designer {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) 1fr;
+}
+
+.designer__panel {
+  overflow-y: auto;
+  border-right: 1px solid var(--gears-border);
+  background: var(--gears-surface);
+  padding: var(--spacing-md) var(--spacing-lg) var(--spacing-xl);
+}
+
+.designer__section {
+  padding: var(--spacing-md) 0;
+  border-bottom: 1px solid var(--gears-border);
+}
+
+.designer__section:last-child {
+  border-bottom: 0;
+}
+
+.designer__section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--spacing-sm);
+  min-height: 2rem;
+}
+
+.designer__section-head h3 {
+  margin: 0;
+  font-family: var(--font-family-heading);
+  font-weight: 700;
+  font-size: var(--text-xs);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gears-muted);
+}
+
+.designer__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spacing-md);
+}
+
+.designer__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: var(--spacing-md);
+}
+
+.designer__field label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.designer__field output {
+  font-family: var(--font-family-mono);
+  font-size: var(--text-xs);
+  color: var(--gears-muted);
+  min-width: 3rem;
+  text-align: right;
+}
+
+.designer input[type="range"] {
+  width: 100%;
+  accent-color: var(--primary);
+  margin: 0;
+}
+
+.designer__hue {
+  accent-color: var(--foreground);
+}
+
+.designer select,
+.designer input[type="color"] {
+  width: 100%;
+  height: 2.25rem;
+  box-sizing: border-box;
+  border-radius: var(--radius);
+  border: 1px solid var(--gears-border);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: var(--text-sm);
+  padding: 0 0.5rem;
+}
+
+.designer input[type="color"] {
+  padding: 0.2rem;
+  cursor: pointer;
+}
+
+.designer select:focus-visible,
+.designer input:focus-visible,
+.designer__btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.designer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+}
+
+.designer__btn {
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--gears-border);
+  background: var(--background);
+  color: var(--foreground);
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease-in-out),
+    transform var(--duration-fast) var(--ease-in-out);
+}
+
+.designer__btn:hover {
+  background: var(--gears-surface-strong);
+}
+
+.designer__btn:active {
+  transform: translateY(1px);
+}
+
+.designer__btn--primary {
+  background: var(--primary);
+  border-color: transparent;
+  color: var(--background);
+}
+
+.designer__btn--primary:hover {
+  background: color-mix(in srgb, var(--primary) 85%, var(--foreground));
+}
+
+.designer__btn--ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--primary);
+}
+
+.designer__hint {
+  margin: var(--spacing-sm) 0 0;
+  font-size: var(--text-xs);
+  color: var(--gears-muted);
+}
+
+.designer__stage {
+  position: relative;
+  min-height: 0;
+}
+
+.designer__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  background-color: color-mix(in srgb, var(--foreground) 5%, var(--background));
+  background-image:
+    linear-gradient(var(--gears-border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--gears-border) 1px, transparent 1px);
+  background-size: 40px 40px;
+  background-position: center;
+}
+
+.designer__legend {
+  position: absolute;
+  right: var(--spacing-md);
+  bottom: var(--spacing-md);
+  margin: 0;
+  padding: var(--spacing-sm) var(--spacing-md);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--background) 85%, transparent);
+  backdrop-filter: blur(6px);
+  box-shadow: var(--shadow-sm);
+  font-family: var(--font-family-mono);
+  font-size: var(--text-xs);
+}
+
+.designer__legend div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+}
+
+.designer__legend dt {
+  color: var(--gears-muted);
+}
+
+.designer__legend dd {
+  margin: 0;
+}
+
+/* Stack the panel under the preview on narrow screens. */
+@media (max-width: 720px) {
+  body.gears-designer {
+    height: auto;
+  }
+
+  .designer {
+    grid-template-columns: 1fr;
+    grid-template-rows: 55vh auto;
+  }
+
+  .designer__stage {
+    order: -1;
+  }
+
+  .designer__panel {
+    border-right: 0;
+    border-top: 1px solid var(--gears-border);
+    overflow: visible;
+  }
+}
