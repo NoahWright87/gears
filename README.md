@@ -20,6 +20,10 @@ Pages:
 
 Every page is styled with [`@noahwright/design`](https://github.com/NoahWright87/design): its tokens, Wright Sans headings and light/dark theme. The shared header lives in `src/chrome.tsx`. Its gear logo links back to the landing page; the game and designer have no cross-links. The landing page footer links to https://noahwright.dev. Page styles live in `src/game.css` and `src/designer.css`. The game and designer logic is still inline in each page's HTML.
 
+## Design
+
+[`docs/game-design.md`](docs/game-design.md) describes where the game is headed: infinite canvas, pieces beyond plain gears, power and cash, layers you reach by building, and share links.
+
 ## Deploy
 
 Published at https://gears.noahwright.dev from Netlify. `netlify.toml` runs `npm run build` and publishes `dist/`.
