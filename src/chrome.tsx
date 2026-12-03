@@ -51,11 +51,7 @@ export type SiteHeaderProps = {
   page: "landing" | "game" | "designer";
 };
 
-/**
- * The brand always links back to the Gears landing page. Only the landing page
- * links out to noahwright.dev; the game and designer carry no cross-links so
- * each stays focused on its own job.
- */
+/** The gear logo links back to the Gears landing page; the right slot holds the theme toggle. */
 export function SiteHeader({ page }: SiteHeaderProps) {
   return (
     <Header
@@ -66,16 +62,7 @@ export function SiteHeader({ page }: SiteHeaderProps) {
         </a>
       }
       center={page === "designer" ? <span className="gears-page-label">Designer</span> : undefined}
-      right={
-        <>
-          {page === "landing" && (
-            <Link href={HOME_URL} variant="subtle" motion="none">
-              noahwright.dev
-            </Link>
-          )}
-          <ThemeToggle />
-        </>
-      }
+      right={<ThemeToggle />}
     />
   );
 }

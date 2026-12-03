@@ -2,7 +2,7 @@
 
 ## WIP
 
-- New landing page at `/` built from design-system components (Hero, Card, SceneFooter) with an animated meshed-gear illustration.
+- New landing page at `/` with an orange Wright Sans title, Play and Design buttons, and an animated Build → Earn → Improve → Expand loop that explains the game.
 - Moved the game to `/play/`. Its header now has only the Gears logo (back to the landing page) and the theme toggle, with no designer link.
 - Restyled the game and designer with design tokens, so they now support dark mode. Removed the Tailwind CDN from both pages.
 - Upgraded `@noahwright/design` to 1.6.0.

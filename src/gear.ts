@@ -53,6 +53,20 @@ export function gearPath(shape: GearShape): string {
   return parts.join(" ");
 }
 
+/** A circle subpath; append to a gear path to punch a hole with fill-rule="evenodd". */
+export function circlePath(cx: number, cy: number, r: number) {
+  const [x0, x1, y, rr] = [fmt(cx - r), fmt(cx + r), fmt(cy), fmt(r)];
+  return `M ${x0} ${y} A ${rr} ${rr} 0 1 0 ${x1} ${y} A ${rr} ${rr} 0 1 0 ${x0} ${y} Z`;
+}
+
+/** `count` circular windows evenly spaced on a ring of radius `ring`. */
+export function ringOfHoles(count: number, ring: number, r: number, offsetDeg = 0) {
+  return Array.from({ length: count }, (_, i) => {
+    const a = ((i / count) * 360 + offsetDeg) * (Math.PI / 180);
+    return circlePath(ring * Math.cos(a), ring * Math.sin(a), r);
+  }).join(" ");
+}
+
 /**
  * Starting rotation (degrees) for a driven gear so its teeth slot between the
  * driver's. `angle` is the direction from driver to driven centre, in degrees.

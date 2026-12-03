@@ -7,6 +7,12 @@
   --gears-border: color-mix(in srgb, var(--foreground) 14%, transparent);
   --gears-muted: color-mix(in srgb, var(--foreground) 62%, var(--background));
   --gears-accent: var(--warning, #eab308);
+  /* Brand colour. */
+  --gears-orange: #ea580c;
+}
+
+:root[data-theme="dark"] {
+  --gears-orange: #fb923c;
 }
 
 body {
@@ -32,7 +38,7 @@ body {
 }
 
 .gears-mark {
-  fill: var(--primary);
+  fill: var(--gears-orange);
   transition: transform var(--duration-slow) var(--ease-bounce);
 }
 

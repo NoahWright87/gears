@@ -18,7 +18,7 @@ Pages:
 - `/play/`: the game (`play/index.html`).
 - `/designer/`: the gear designer (`designer/index.html`).
 
-Every page is styled with [`@noahwright/design`](https://github.com/NoahWright87/design): its tokens, Wright Sans headings and light/dark theme. The shared header lives in `src/chrome.tsx`. Its gear logo always links back to the landing page. Only the landing page links out to https://noahwright.dev, so the game and designer have no cross-links. Page styles live in `src/game.css` and `src/designer.css`. The game and designer logic is still inline in each page's HTML.
+Every page is styled with [`@noahwright/design`](https://github.com/NoahWright87/design): its tokens, Wright Sans headings and light/dark theme. The shared header lives in `src/chrome.tsx`. Its gear logo links back to the landing page; the game and designer have no cross-links. The landing page footer links to https://noahwright.dev. Page styles live in `src/game.css` and `src/designer.css`. The game and designer logic is still inline in each page's HTML.
 
 ## Deploy
 

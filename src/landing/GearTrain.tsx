@@ -9,9 +9,9 @@ type Spec = { teeth: number; color: string; hole: number };
 
 /** Driver first; each later gear meshes with the one before it at `angle` degrees. */
 const TRAIN: (Spec & { angle: number })[] = [
-  { teeth: 18, color: "var(--primary)", hole: 12, angle: 0 },
+  { teeth: 18, color: "var(--gears-orange)", hole: 12, angle: 0 },
   { teeth: 11, color: "var(--secondary)", hole: 7, angle: -38 },
-  { teeth: 14, color: "var(--gears-accent)", hole: 9, angle: 62 },
+  { teeth: 14, color: "var(--gears-orange)", hole: 9, angle: 62 },
 ];
 
 type Placed = Spec & { x: number; y: number; phase: number; dir: 1 | -1 };
