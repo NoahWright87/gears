@@ -31,6 +31,7 @@ body.gears-game {
 }
 
 #playArea {
+  position: relative;
   flex: 1;
   min-height: 0;
   width: 100%;
@@ -45,12 +46,12 @@ body.gears-game {
   height: 100%;
   background-color: var(--board);
   background-image: radial-gradient(var(--board-grid) 1px, transparent 1.4px);
-  background-size: 24px 24px;
+  background-size: 24px 24px; /* updated by the camera */
   cursor: crosshair;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  touch-action: none; /* touches drive placement, not scrolling */
+  touch-action: none; /* touches drive placement, panning and pinch zoom, not scrolling */
   overflow: hidden;
 }
 
@@ -63,31 +64,49 @@ body.gears-game {
 
 .gear-path {
   stroke-width: 2;
+  vector-effect: non-scaling-stroke;
   transition: fill 0.2s;
 }
 
-.gear-hole {
-  fill: var(--board);
-  stroke: color-mix(in srgb, var(--foreground) 55%, var(--board));
-  stroke-width: 2;
+/* Fit-to-screen button, floating over the board */
+.fit-btn {
+  position: absolute;
+  top: var(--spacing-sm);
+  right: var(--spacing-sm);
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid color-mix(in srgb, var(--foreground) 25%, var(--board));
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--board) 80%, var(--background));
+  color: var(--foreground);
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
-#worldBoundary {
+.fit-btn:hover { background: color-mix(in srgb, var(--foreground) 12%, var(--board)); }
+.fit-btn:focus-visible { outline: 3px solid var(--warning, #eab308); outline-offset: 2px; }
+
+.fit-btn svg {
+  width: 1.4rem;
+  height: 1.4rem;
   fill: none;
-  stroke: color-mix(in srgb, var(--foreground) 35%, var(--board));
+  stroke: currentColor;
   stroke-width: 2;
-  stroke-dasharray: 10, 10;
-  pointer-events: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* Floating score text */
 .floating-score {
   font-family: var(--font-family-heading);
   font-weight: 900;
-  font-size: 24px;
+  font-size: 20px; /* overridden per element to stay the same size on screen */
   fill: var(--confirm);
   stroke: var(--background);
-  stroke-width: 3px;
+  stroke-width: 0.15em;
   paint-order: stroke;
   pointer-events: none;
   text-anchor: middle;
@@ -253,17 +272,18 @@ body.gears-game {
   .hud__funds-value { font-size: 1.6rem; }
 }
 
-/* Placement preview */
-.preview-circle {
+/* Placement preview: a ghost of the gear about to be placed */
+.preview-gear {
   stroke: var(--confirm);
-  fill: color-mix(in srgb, var(--confirm) 25%, transparent);
-  stroke-width: 3;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  fill-opacity: 0.55;
   pointer-events: none;
 }
 
-.preview-circle.error {
+.preview-gear.error {
   stroke: var(--danger);
-  fill: color-mix(in srgb, var(--danger) 25%, transparent);
+  fill-opacity: 0.25;
 }
 
 .preview-dot {
@@ -279,10 +299,10 @@ body.gears-game {
   pointer-events: none;
   fill: color-mix(in srgb, var(--confirm) 70%, var(--foreground));
   stroke: var(--board);
-  stroke-width: 3px;
+  stroke-width: 0.2em;
   paint-order: stroke;
 }
 
-.preview-circle.error + .preview-text {
+#previewGroup:has(.preview-gear.error) .preview-text {
   fill: color-mix(in srgb, var(--danger) 75%, var(--foreground));
 }

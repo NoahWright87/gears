@@ -1,6 +1,6 @@
 # Gears: Game Design
 
-Status: draft, agreed in discussion. No code has been written against it yet.
+Status: agreed in discussion. Phase 1 (§10) is built; the rest is not yet.
 
 ## What Gears is
 
@@ -272,7 +272,7 @@ The data model should be relative and compact from day one, so share links fit i
 
 Each phase leaves the game playable.
 
-1. **Foundation**
+1. **Foundation** (done)
    - The data model in §8, with layers and attachments.
    - The placement helper and the valid-spot rules (§1), with teeth lining up.
    - Infinite canvas: pan, zoom, Fit.

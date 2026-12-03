@@ -1,0 +1,198 @@
+/**
+ * The machine as data, and everything derived from it.
+ *
+ * Pieces are stored relative to what they attach to (see docs/game-design.md
+ * §8), so a saved machine is small and positions are always recomputed the
+ * same way. `solve` turns the piece list into positions, contacts, networks
+ * and speed ratios.
+ */
+import { meshPhase } from "../gear";
+import { MESH_TOLERANCE, gearDims, type GearDims } from "./geometry";
+
+export type Attach =
+  /** Stands on its own at an absolute position. */
+  | { kind: "free"; x: number; y: number }
+  /** Meshes with `parent`, its centre in direction `angle` (radians) from the parent's. */
+  | { kind: "mesh"; parent: number; angle: number }
+  /** Rides on `parent`'s axle, one layer up. */
+  | { kind: "axle"; parent: number };
+
+export type GearPiece = {
+  id: number;
+  type: "gear";
+  teeth: number;
+  /** Layer. */
+  z: number;
+  /** Material tier, an index into MATERIALS. */
+  tier: number;
+  attach: Attach;
+  /** Turns on its own. A stand-in for the crank until power arrives (phase 3). */
+  driver?: boolean;
+};
+
+/** Pieces in placement order; a piece's parent always comes before it. */
+export type Piece = GearPiece;
+
+export type SolvedGear = GearPiece &
+  GearDims & {
+    x: number;
+    y: number;
+    network: number;
+    /** Signed angular velocity relative to the network's anchor gear. */
+    ratio: number;
+  };
+
+export type Edge = { to: number; kind: "mesh" | "axle" };
+
+export type Network = {
+  id: number;
+  /** The driver if the network has one, else its first gear. */
+  anchor: number;
+  powered: boolean;
+  members: number[];
+};
+
+export type Solved = {
+  byId: Map<number, SolvedGear>;
+  list: SolvedGear[];
+  byLayer: Map<number, SolvedGear[]>;
+  edges: Map<number, Edge[]>;
+  networks: Network[];
+  /** Gears that already carry a gear on their axle. */
+  axleParents: Set<number>;
+};
+
+type Circle = { x: number; y: number; z: number; rPitch: number; rOuter: number; module: number };
+
+/** How two gears relate: meshing, colliding, or not touching at all. */
+export function contact(a: Circle, b: Circle): "mesh" | "collide" | null {
+  if (a.z !== b.z) return null;
+  const d = Math.hypot(a.x - b.x, a.y - b.y);
+  if (d >= a.rOuter + b.rOuter) return null;
+  if (Math.abs(d - (a.rPitch + b.rPitch)) <= MESH_TOLERANCE * a.module) return "mesh";
+  return "collide";
+}
+
+export function solve(pieces: readonly Piece[]): Solved {
+  const byId = new Map<number, SolvedGear>();
+  const list: SolvedGear[] = [];
+  const byLayer = new Map<number, SolvedGear[]>();
+  const edges = new Map<number, Edge[]>();
+  const axleParents = new Set<number>();
+  const link = (a: number, b: number, kind: Edge["kind"]) => {
+    edges.get(a)!.push({ to: b, kind });
+    edges.get(b)!.push({ to: a, kind });
+  };
+
+  for (const p of pieces) {
+    const dims = gearDims(p.teeth, p.z);
+    let x = 0;
+    let y = 0;
+    const a = p.attach;
+    if (a.kind === "free") {
+      x = a.x;
+      y = a.y;
+    } else {
+      const parent = byId.get(a.parent);
+      if (!parent) throw new Error(`Piece ${p.id} attaches to missing piece ${a.parent}`);
+      if (a.kind === "mesh") {
+        const dist = parent.rPitch + dims.rPitch;
+        x = parent.x + dist * Math.cos(a.angle);
+        y = parent.y + dist * Math.sin(a.angle);
+      } else {
+        x = parent.x;
+        y = parent.y;
+      }
+    }
+    const g: SolvedGear = { ...p, ...dims, x, y, network: -1, ratio: 0 };
+    byId.set(p.id, g);
+    list.push(g);
+    edges.set(p.id, []);
+    if (!byLayer.has(p.z)) byLayer.set(p.z, []);
+    byLayer.get(p.z)!.push(g);
+    if (a.kind === "axle") {
+      link(a.parent, p.id, "axle");
+      axleParents.add(a.parent);
+    }
+  }
+
+  for (const layer of byLayer.values()) {
+    for (let i = 0; i < layer.length; i++) {
+      for (let j = i + 1; j < layer.length; j++) {
+        if (contact(layer[i], layer[j]) === "mesh") link(layer[i].id, layer[j].id, "mesh");
+      }
+    }
+  }
+
+  // Networks: connected groups. Speeds follow from the anchor: shared axles
+  // turn together, meshing gears turn the other way at the tooth ratio.
+  const networks: Network[] = [];
+  const ordered = [...list].sort((a, b) => Number(!!b.driver) - Number(!!a.driver));
+  for (const start of ordered) {
+    if (start.network !== -1) continue;
+    const net: Network = { id: networks.length, anchor: start.id, powered: false, members: [] };
+    networks.push(net);
+    start.network = net.id;
+    start.ratio = 1;
+    const queue = [start];
+    while (queue.length) {
+      const g = queue.shift()!;
+      net.members.push(g.id);
+      if (g.driver) net.powered = true;
+      for (const e of edges.get(g.id)!) {
+        const h = byId.get(e.to)!;
+        if (h.network !== -1) continue;
+        h.network = net.id;
+        h.ratio = e.kind === "axle" ? g.ratio : (-g.ratio * g.teeth) / h.teeth;
+        queue.push(h);
+      }
+    }
+  }
+
+  return { byId, list, byLayer, edges, networks, axleParents };
+}
+
+const toDeg = (rad: number) => (rad * 180) / Math.PI;
+
+/** Rotation (degrees) that makes `driven`'s teeth sit in `driver`'s gaps. */
+export function phaseFrom(driver: SolvedGear, driverAngle: number, driven: { x: number; y: number; teeth: number }) {
+  const dir = toDeg(Math.atan2(driven.y - driver.y, driven.x - driver.x));
+  return meshPhase(driver.teeth, driverAngle, driven.teeth, dir);
+}
+
+/**
+ * Sets the rotation of every gear reachable from `start` (whose own rotation
+ * must already be in `angles`) so meshing teeth line up. Gears for which
+ * `skip` returns true are left alone and not walked through.
+ */
+export function propagatePhases(
+  s: Solved,
+  start: number,
+  angles: Map<number, number>,
+  skip: (id: number) => boolean = () => false,
+) {
+  const seen = new Set([start]);
+  const queue = [start];
+  while (queue.length) {
+    const id = queue.shift()!;
+    const g = s.byId.get(id)!;
+    const a = angles.get(id) ?? 0;
+    for (const e of s.edges.get(id)!) {
+      if (seen.has(e.to) || skip(e.to)) continue;
+      seen.add(e.to);
+      const h = s.byId.get(e.to)!;
+      angles.set(h.id, e.kind === "axle" ? a : phaseFrom(g, a, h));
+      queue.push(h.id);
+    }
+  }
+}
+
+/** Starting rotations for a freshly loaded machine. */
+export function initialPhases(s: Solved): Map<number, number> {
+  const angles = new Map<number, number>();
+  for (const net of s.networks) {
+    angles.set(net.anchor, 0);
+    propagatePhases(s, net.anchor, angles);
+  }
+  return angles;
+}

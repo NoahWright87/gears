@@ -1,0 +1,142 @@
+import { describe, expect, it } from "vitest";
+import { START_TEETH, gearDims } from "./geometry";
+import { contact, initialPhases, phaseFrom, solve, type Piece, type Solved } from "./model";
+import { applyPlacement, findPlacement } from "./placement";
+
+function startMachine() {
+  const pieces: Piece[] = [
+    { id: 0, type: "gear", teeth: START_TEETH, z: 0, tier: 0, attach: { kind: "free", x: 0, y: 0 }, driver: true },
+  ];
+  const solved = solve(pieces);
+  return { pieces, solved, angles: initialPhases(solved), nextId: 1 };
+}
+
+/** Small deterministic PRNG so failures reproduce. */
+function rng(seed: number) {
+  return () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+}
+
+/** Builds a machine by clicking at random points, like a player would. */
+function buildRandom(seed: number, clicks: number, layers = 1) {
+  const m = startMachine();
+  const rand = rng(seed);
+  for (let i = 0; i < clicks; i++) {
+    const p = { x: (rand() - 0.5) * 900, y: (rand() - 0.5) * 900 };
+    const z = Math.floor(rand() * layers);
+    const c = findPlacement(m.solved, m.angles, p, z);
+    if (c) m.solved = applyPlacement(m.pieces, m.solved, m.angles, c, m.nextId++, 0);
+  }
+  return m;
+}
+
+function sameLayerPairs(s: Solved) {
+  const pairs: Array<[Solved["list"][number], Solved["list"][number]]> = [];
+  for (const layer of s.byLayer.values())
+    for (let i = 0; i < layer.length; i++) for (let j = i + 1; j < layer.length; j++) pairs.push([layer[i], layer[j]]);
+  return pairs;
+}
+
+describe("findPlacement", () => {
+  it("meshes a new gear at exactly the pitch distance from its neighbour", () => {
+    const { solved, angles } = startMachine();
+    const start = solved.byId.get(0)!;
+    const c = findPlacement(solved, angles, { x: start.rOuter + 30, y: 0 }, 0)!;
+    expect(c.attach.kind).toBe("mesh");
+    expect(Math.hypot(c.x, c.y)).toBeCloseTo(start.rPitch + c.rPitch, 6);
+    expect(c.contacts).toEqual([0]);
+  });
+
+  it("places a free-standing gear out in empty space", () => {
+    const { solved, angles } = startMachine();
+    const c = findPlacement(solved, angles, { x: 2000, y: -1500 }, 0)!;
+    expect(c.attach).toEqual({ kind: "free", x: 2000, y: -1500 });
+    expect(c.contacts).toEqual([]);
+  });
+
+  it("never offers a spot on top of an existing gear", () => {
+    const { solved, angles } = startMachine();
+    for (const p of [{ x: 0, y: 0 }, { x: 10, y: -20 }, { x: 40, y: 30 }]) {
+      const c = findPlacement(solved, angles, p, 0);
+      if (c) for (const g of solved.list) expect(contact(c, g)).not.toBe("collide");
+    }
+  });
+
+  it("stacks on a free axle on the layer above", () => {
+    const { solved, angles } = startMachine();
+    const c = findPlacement(solved, angles, { x: 20, y: 0 }, 1)!;
+    expect(c.attach).toEqual({ kind: "axle", parent: 0 });
+    expect([c.x, c.y]).toEqual([0, 0]);
+  });
+
+  it("sizes a stacked gear by how far the pointer is from the axle", () => {
+    const { solved, angles } = startMachine();
+    const small = findPlacement(solved, angles, { x: 5, y: 0 }, 1)!;
+    const big = findPlacement(solved, angles, { x: 50, y: 0 }, 1)!;
+    expect(big.teeth).toBeGreaterThan(small.teeth);
+  });
+});
+
+describe("machines built from random clicks", () => {
+  const machines = [1, 2, 3, 4, 5].map((seed) => buildRandom(seed, 120, 3));
+
+  it("grow", () => {
+    for (const m of machines) expect(m.pieces.length).toBeGreaterThan(30);
+  });
+
+  it("have no overlapping gears", () => {
+    for (const m of machines) for (const [a, b] of sameLayerPairs(m.solved)) expect(contact(a, b)).not.toBe("collide");
+  });
+
+  it("turn consistently: meshing gears pass teeth at the same rate, axles turn together", () => {
+    for (const m of machines) {
+      for (const g of m.solved.list) {
+        for (const e of m.solved.edges.get(g.id)!) {
+          const h = m.solved.byId.get(e.to)!;
+          if (e.kind === "axle") expect(h.ratio).toBeCloseTo(g.ratio, 9);
+          else expect(h.ratio * h.teeth).toBeCloseTo(-g.ratio * g.teeth, 9);
+        }
+      }
+    }
+  });
+
+  it("line up their teeth", () => {
+    for (const m of machines) {
+      for (const g of m.solved.list) {
+        for (const e of m.solved.edges.get(g.id)!) {
+          if (e.kind !== "mesh") continue;
+          const h = m.solved.byId.get(e.to)!;
+          const want = phaseFrom(g, m.angles.get(g.id)!, h);
+          const period = 360 / h.teeth;
+          const off = (((m.angles.get(h.id)! - want) % period) + period) % period;
+          expect(Math.min(off, period - off)).toBeLessThanOrEqual(0.25 * period + 1e-6);
+        }
+      }
+    }
+  });
+
+  it("stack at most one gear on each axle", () => {
+    for (const m of machines) {
+      const parents = m.pieces.flatMap((p) => (p.attach.kind === "axle" ? [p.attach.parent] : []));
+      expect(new Set(parents).size).toBe(parents.length);
+    }
+  });
+
+  it("rebuild to the same positions from the saved pieces", () => {
+    for (const m of machines) {
+      const again = solve(m.pieces.map((p) => structuredClone(p)));
+      for (const g of m.solved.list) {
+        const h = again.byId.get(g.id)!;
+        expect([h.x, h.y]).toEqual([g.x, g.y]);
+      }
+    }
+  });
+});
+
+describe("gearDims", () => {
+  it("uses bigger teeth on higher layers", () => {
+    expect(gearDims(12, 1).rPitch).toBeGreaterThan(gearDims(12, 0).rPitch);
+  });
+});

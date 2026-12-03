@@ -10,6 +10,7 @@ The plan is to clean it up with Copilot, give it some structure, and iterate pas
 npm install
 npm run dev      # local dev server
 npm run build    # production build into dist/
+npm test         # placement and model tests (vitest)
 ```
 
 Pages:
@@ -18,7 +19,7 @@ Pages:
 - `/play/`: the game (`play/index.html`).
 - `/designer/`: the gear designer (`designer/index.html`).
 
-Every page is styled with [`@noahwright/design`](https://github.com/NoahWright87/design): its tokens, Wright Sans headings and light/dark theme. The shared header lives in `src/chrome.tsx`. Its gear logo links back to the landing page; the game and designer have no cross-links. The landing page footer links to https://noahwright.dev. Page styles live in `src/game.css` and `src/designer.css`. The game and designer logic is still inline in each page's HTML.
+Every page is styled with [`@noahwright/design`](https://github.com/NoahWright87/design): its tokens, Wright Sans headings and light/dark theme. The shared header lives in `src/chrome.tsx`. Its gear logo links back to the landing page; the game and designer have no cross-links. The landing page footer links to https://noahwright.dev. Page styles live in `src/game.css` and `src/designer.css`. The game's logic lives in `src/game/`: `model.ts` (the machine as data, positions, networks), `placement.ts` (the placement helper), `geometry.ts`, `materials.ts` and `main.ts` (camera, input, rendering). The designer's logic is still inline in its HTML.
 
 ## Design
 

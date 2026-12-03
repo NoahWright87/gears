@@ -2,6 +2,14 @@
 
 ## WIP
 
+- Game: gears can no longer be placed on top of each other. The game searches near the pointer for a spot where the new gear fits and previews a ghost of it there; if nothing fits, there's no preview.
+- Game: meshing teeth line up, and a gear that touches several others is only offered where they all agree on its speed, direction and tooth position.
+- Game: the canvas is infinite. Drag (mouse) or two-finger drag (touch) to pan, scroll or pinch to zoom, and use the new Fit button to frame the whole machine. The Expand upgrade is gone.
+- Game: gears can stand on their own away from the machine. They sit still until something drives them.
+- Game: on upper layers, a gear can stack on any free axle below at any size (pointer distance from the axle sets the size). The old exact-fit rule is gone.
+- Game: the Quality upgrade is now Material, stepping through eight named tiers (Wood → Aether). For now each tier is a placeholder color on the old rainbow; `src/game/materials.ts` takes a texture per tier.
+- Game logic moved out of `play/index.html` into TypeScript under `src/game/`, with tests (`npm test`).
+- Added `docs/game-design.md`, the design for where the game is headed.
 - New landing page at `/` with an orange Wright Sans title, Play and Design buttons, and an animated Build → Earn → Improve → Expand loop that explains the game.
 - Moved the game to `/play/`. Its header now has only the Gears logo (back to the landing page) and the theme toggle, with no designer link.
 - Restyled the game and designer with design tokens, so they now support dark mode. Removed the Tailwind CDN from both pages.
