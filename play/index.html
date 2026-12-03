@@ -13,7 +13,7 @@
 
     <!-- Play area fills remaining viewport -->
     <main id="playArea">
-        <svg id="gearSVG" viewBox="-475 -250 950 500" oncontextmenu="return false;">
+        <svg id="gearSVG" viewBox="-260 -260 520 520" oncontextmenu="return false;">
                 
                 <!-- WORLD SPACE -->
                 <g id="cameraGroup">
@@ -29,78 +29,45 @@
                     <g id="effectContainer"></g>
                 </g>
 
-                <!-- UI LAYER -->
-                <g id="uiLayer">
-                    <rect class="hud-bg" x="-475" y="170" width="950" height="80"></rect>
-
-                    <text x="450" y="200" text-anchor="end" class="canvas-score-label">CURRENT FUNDS</text>
-                    <text id="canvasScore" x="450" y="235" text-anchor="end" class="canvas-score">500</text>
-                    
-                    <!-- LAYER CONTROLS (Center Bottom) -->
-                    <g id="layerControls" transform="translate(0, 210)">
-                        <!-- Center label with fixed width monospace text -->
-                        <text id="layerDisplay" class="layer-display-text" x="0" y="-20">L00</text>
-
-                        <!-- Down Arrow (60x60 like upgrade buttons) -->
-                        <g id="layerDownBtn" class="btn-group" transform="translate(-130, -15)" onclick="changeLayer(-1)">
-                            <rect class="btn-bg" width="60" height="60" rx="8"></rect>
-                            <text x="30" y="38" class="btn-arrow">↓</text>
-                        </g>
-
-                        <!-- Up/Buy Arrow (60x60 like upgrade buttons) -->
-                        <g id="layerUpBtn" class="btn-group" transform="translate(70, -15)" onclick="changeLayer(1)">
-                            <rect class="btn-bg" width="60" height="60" rx="8"></rect>
-                            <text x="30" y="38" class="btn-arrow">↑</text>
-                        </g>
-                    </g>
-
-                    <!-- UPGRADE BUTTONS -->
-                    <g id="speedBtn" class="btn-group" transform="translate(-455, 180)">
-                        <rect class="btn-bg" width="60" height="60" rx="8"></rect>
-                        <path class="btn-icon" transform="translate(15, 10) scale(1.5)" d="M13 10V3L4 14h7v7l9-11h-7z" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-                        <text id="speedBtnLabel" x="30" y="52" class="btn-label">Lvl 1</text>
-                    </g>
-
-                    <g id="qualityBtn" class="btn-group" transform="translate(-385, 180)">
-                        <rect class="btn-bg" width="60" height="60" rx="8"></rect>
-                        <path class="btn-icon" transform="translate(15, 10) scale(1.5)" d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-                        <text id="qualityBtnLabel" x="30" y="52" class="btn-label">0/20</text>
-                    </g>
-                    
-                    <g id="expandBtn" class="btn-group" transform="translate(-315, 180)">
-                        <rect class="btn-bg" width="60" height="60" rx="8"></rect>
-                        <path class="btn-icon" transform="translate(15, 10) scale(1.5)" d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-                        <text id="expandBtnLabel" x="30" y="52" class="btn-label">Lvl 0</text>
-                    </g>
-
-                    <!-- TOOLTIPS -->
-                    <g id="speedTooltip" class="tooltip-group" transform="translate(-495, 110)">
-                        <rect class="tooltip-bg" width="140" height="60"></rect>
-                        <text x="10" y="20" class="tooltip-text" style="font-weight:bold;">UPGRADE SPEED</text>
-                        <text id="speedTooltipCost" x="10" y="45" class="tooltip-text tooltip-price">Cost: 250</text>
-                    </g>
-
-                    <g id="qualityTooltip" class="tooltip-group" transform="translate(-425, 110)">
-                        <rect class="tooltip-bg" width="140" height="60"></rect>
-                        <text x="10" y="20" class="tooltip-text" style="font-weight:bold;">UPGRADE QUALITY</text>
-                        <text id="qualityTooltipCost" x="10" y="45" class="tooltip-text tooltip-price">Cost: 500</text>
-                    </g>
-
-                    <g id="expandTooltip" class="tooltip-group" transform="translate(-355, 110)">
-                        <rect class="tooltip-bg" width="140" height="60"></rect>
-                        <text x="10" y="20" class="tooltip-text" style="font-weight:bold;">EXPAND SPACE</text>
-                        <text id="expandTooltipCost" x="10" y="45" class="tooltip-text tooltip-price">Cost: 1,000</text>
-                    </g>
-                    
-                    <g id="layerTooltip" class="tooltip-group" transform="translate(-40, 140)">
-                        <rect class="tooltip-bg" width="140" height="60"></rect>
-                        <text x="10" y="20" class="tooltip-text" style="font-weight:bold;">BUY NEXT LAYER</text>
-                        <text id="layerTooltipCost" x="10" y="45" class="tooltip-text tooltip-price">Cost: 5,000</text>
-                    </g>
-
-                </g>
         </svg>
     </main>
+
+    <!-- HUD: upgrades, layers, funds -->
+    <footer id="hud" class="hud">
+        <div class="hud__upgrades">
+            <button type="button" id="speedBtn" class="hud-btn" aria-label="Upgrade speed" data-tip="Speed">
+                <svg class="hud-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                <span id="speedBtnLabel" class="hud-btn__label">Lvl 1</span>
+                <span id="speedTooltipCost" class="hud-btn__cost">250</span>
+            </button>
+            <button type="button" id="qualityBtn" class="hud-btn" aria-label="Upgrade quality" data-tip="Quality">
+                <svg class="hud-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                <span id="qualityBtnLabel" class="hud-btn__label">0/20</span>
+                <span id="qualityTooltipCost" class="hud-btn__cost">500</span>
+            </button>
+            <button type="button" id="expandBtn" class="hud-btn" aria-label="Expand space" data-tip="Space">
+                <svg class="hud-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+                <span id="expandBtnLabel" class="hud-btn__label">Lvl 0</span>
+                <span id="expandTooltipCost" class="hud-btn__cost">1,000</span>
+            </button>
+        </div>
+
+        <div class="hud__layers">
+            <button type="button" id="layerDownBtn" class="hud-btn hud-btn--layer" aria-label="Previous layer" onclick="changeLayer(-1)">
+                <span class="hud-btn__arrow">↓</span>
+            </button>
+            <span id="layerDisplay" class="hud__layer">L00</span>
+            <button type="button" id="layerUpBtn" class="hud-btn hud-btn--layer" aria-label="Next layer" onclick="changeLayer(1)">
+                <span class="hud-btn__arrow">↑</span>
+                <span id="layerTooltipCost" class="hud-btn__cost">5,000</span>
+            </button>
+        </div>
+
+        <div class="hud__funds">
+            <span class="hud__funds-label">Funds</span>
+            <span id="canvasScore" class="hud__funds-value">500</span>
+        </div>
+    </footer>
 
     <script>
         // --- CONSTANTS ---
@@ -331,20 +298,21 @@
         function updateButtonStates() {
             // ... existing upgrades ...
             speedBtnLabel.textContent = `Lvl ${speedLevel}`;
-            speedTooltipCost.textContent = `Cost: ${Math.floor(currentSpeedCost).toLocaleString()}`;
+            speedTooltipCost.textContent = formatScore(currentSpeedCost);
             if (score >= currentSpeedCost) speedBtn.classList.remove('disabled'); else speedBtn.classList.add('disabled');
 
             if (qualityLevel >= MAX_QUALITY_LEVEL) {
                 qualityBtnLabel.textContent = "MAX";
+                qualityTooltipCost.textContent = "";
                 qualityBtn.classList.add('disabled');
             } else {
                 qualityBtnLabel.textContent = `${qualityLevel}/${MAX_QUALITY_LEVEL}`;
-                qualityTooltipCost.textContent = `Cost: ${Math.floor(currentQualityCost).toLocaleString()}`;
+                qualityTooltipCost.textContent = formatScore(currentQualityCost);
                 if (score >= currentQualityCost) qualityBtn.classList.remove('disabled'); else qualityBtn.classList.add('disabled');
             }
 
             expandBtnLabel.textContent = `Lvl ${expansionLevel}`;
-            expandTooltipCost.textContent = `Cost: ${Math.floor(currentExpansionCost).toLocaleString()}`;
+            expandTooltipCost.textContent = formatScore(currentExpansionCost);
             if (score >= currentExpansionCost) expandBtn.classList.remove('disabled'); else expandBtn.classList.add('disabled');
 
             // Layer Controls
@@ -355,13 +323,15 @@
 
             // Layer Up Button (acts as nav OR buy)
             if (currentViewLayer < maxUnlockedLayer) {
-                layerUpBtn.querySelector('text').textContent = "↑";
-                layerTooltipCost.textContent = "Go to next Layer";
+                layerUpBtn.querySelector('.hud-btn__arrow').textContent = "↑";
+                layerUpBtn.setAttribute('aria-label', 'Next layer');
+                layerTooltipCost.textContent = "";
                 layerUpBtn.classList.remove('disabled');
             } else {
                 // Buy mode
-                layerUpBtn.querySelector('text').textContent = "+";
-                layerTooltipCost.textContent = `Buy Layer ${maxUnlockedLayer+1}: ${currentLayerCost.toLocaleString()}`;
+                layerUpBtn.querySelector('.hud-btn__arrow').textContent = "+";
+                layerUpBtn.setAttribute('aria-label', `Buy layer ${maxUnlockedLayer+1}`);
+                layerTooltipCost.textContent = formatScore(currentLayerCost);
                 if (score >= currentLayerCost) layerUpBtn.classList.remove('disabled');
                 else layerUpBtn.classList.add('disabled');
             }
@@ -521,64 +491,112 @@
 
         // --- HANDLERS ---
 
-        function handleMouseMove(event) {
-            if (isDragging) return;
-            const svgP = getSVGCoords(event);
-            if (svgP.y > 170) { previewGroup.style.opacity = 0; return; }
+        // Touch placement: the preview sits this many screen pixels above the
+        // finger so the finger doesn't hide it.
+        const TOUCH_LIFT_PX = 48;
+        let touchPointerId = null;
+        let lastTouchTime = 0;
 
-            const worldP = getWorldCoords(svgP);
-
-            if (gears.length === 0) { previewGroup.style.opacity = 0; return; }
-
-            const proposed = solvePlacement(worldP);
-
-            if (proposed) {
-                previewCircle.setAttribute('cx', proposed.x);
-                previewCircle.setAttribute('cy', proposed.y);
-                previewCircle.setAttribute('r', proposed.R_outer);
-                previewCenter.setAttribute('cx', proposed.x);
-                previewCenter.setAttribute('cy', proposed.y);
-                previewText.setAttribute('x', proposed.x);
-                previewText.setAttribute('y', proposed.y - proposed.R_outer - 10);
-                previewText.textContent = `${proposed.cost} pts`;
-
-                if (score >= proposed.cost) {
-                    previewCircle.classList.remove('error');
-                    previewText.style.fill = ""; 
-                } else {
-                    previewCircle.classList.add('error');
-                    previewText.style.fill = ""; 
-                }
-                previewGroup.style.opacity = 1;
-            } else {
-                previewGroup.style.opacity = 0;
-            }
+        function pointToWorld(clientX, clientY) {
+            return getWorldCoords(getSVGCoords({ clientX, clientY }));
         }
 
-        function handleClick(event) {
-            const svgP = getSVGCoords(event);
-            if (svgP.y > 170) return;
-            const worldP = getWorldCoords(svgP);
+        function hidePreview() { previewGroup.style.opacity = 0; }
 
+        /** Shows where a gear would go for this world point; returns the placement or null. */
+        function showPreviewAt(worldP) {
+            if (gears.length === 0) { hidePreview(); return null; }
+            const proposed = solvePlacement(worldP);
+            if (!proposed) { hidePreview(); return null; }
+
+            previewCircle.setAttribute('cx', proposed.x);
+            previewCircle.setAttribute('cy', proposed.y);
+            previewCircle.setAttribute('r', proposed.R_outer);
+            previewCenter.setAttribute('cx', proposed.x);
+            previewCenter.setAttribute('cy', proposed.y);
+            previewText.setAttribute('x', proposed.x);
+            previewText.setAttribute('y', proposed.y - proposed.R_outer - 10);
+            previewText.textContent = `${proposed.cost} pts`;
+            previewCircle.classList.toggle('error', score < proposed.cost);
+            previewGroup.style.opacity = 1;
+            return proposed;
+        }
+
+        function placeAt(worldP) {
             if (gears.length === 0) { initializeFirstGear(); return; }
 
             const proposed = solvePlacement(worldP);
-            if (proposed) {
-                if (score < proposed.cost) {
-                    spawnFloatingText(proposed.x, proposed.y, "Too expensive!", true);
-                    return;
-                }
-                updateScore(-proposed.cost);
-                spawnFloatingText(proposed.x, proposed.y, `-${proposed.cost}`, true); 
-
-                gears.push({
-                    id: gears.length,
-                    rotation: 0, accumulatedRotation: 0,
-                    ...proposed // Contains x, y, N, R, layer, speedFactor, driverId
-                });
-                updateSVG();
-                previewGroup.style.opacity = 0;
+            if (!proposed) return;
+            if (score < proposed.cost) {
+                spawnFloatingText(proposed.x, proposed.y, "Too expensive!", true);
+                return;
             }
+            updateScore(-proposed.cost);
+            spawnFloatingText(proposed.x, proposed.y, `-${proposed.cost}`, true);
+
+            gears.push({
+                id: gears.length,
+                rotation: 0, accumulatedRotation: 0,
+                ...proposed // Contains x, y, N, R, layer, speedFactor, driverId
+            });
+            updateSVG();
+            hidePreview();
+        }
+
+        // Mouse: hover to preview, click to place.
+        function isRecentTouch() { return touchPointerId !== null || Date.now() - lastTouchTime < 800; }
+
+        function handleMouseMove(event) {
+            if (isDragging || isRecentTouch()) return;
+            showPreviewAt(pointToWorld(event.clientX, event.clientY));
+        }
+
+        function handleClick(event) {
+            if (isRecentTouch()) return;
+            placeAt(pointToWorld(event.clientX, event.clientY));
+        }
+
+        // Touch / pen: hold to preview, drag to adjust, lift to place.
+        function touchWorldPoint(event) {
+            return pointToWorld(event.clientX, event.clientY - TOUCH_LIFT_PX);
+        }
+
+        function handlePointerDown(event) {
+            if (event.pointerType === 'mouse' || touchPointerId !== null) return;
+            touchPointerId = event.pointerId;
+            svg.setPointerCapture(event.pointerId);
+            showPreviewAt(touchWorldPoint(event));
+        }
+
+        function handlePointerMove(event) {
+            if (event.pointerId !== touchPointerId) return;
+            showPreviewAt(touchWorldPoint(event));
+        }
+
+        function handlePointerUp(event) {
+            if (event.pointerId !== touchPointerId) return;
+            touchPointerId = null;
+            lastTouchTime = Date.now();
+            placeAt(touchWorldPoint(event));
+            hidePreview();
+        }
+
+        function handlePointerCancel(event) {
+            if (event.pointerId !== touchPointerId) return;
+            touchPointerId = null;
+            lastTouchTime = Date.now();
+            hidePreview();
+        }
+
+        // Fit the board to the play area so the whole world circle is visible
+        // whatever the screen shape.
+        function fitView() {
+            const w = svg.clientWidth, h = svg.clientHeight;
+            if (!w || !h) return;
+            const span = 2 * worldRadius + 40; // world units across the shorter side
+            const k = span / Math.min(w, h);
+            const vw = w * k, vh = h * k;
+            svg.setAttribute('viewBox', `${(-vw / 2).toFixed(2)} ${(-vh / 2).toFixed(2)} ${vw.toFixed(2)} ${vh.toFixed(2)}`);
         }
 
         // --- RENDER & INIT ---
@@ -759,8 +777,16 @@
             updateButtonStates();
             updateCamera();
 
+            fitView();
+            new ResizeObserver(fitView).observe(svg);
+
             svg.addEventListener('mousemove', handleMouseMove);
+            svg.addEventListener('mouseleave', () => { if (!isRecentTouch()) hidePreview(); });
             svg.addEventListener('click', handleClick);
+            svg.addEventListener('pointerdown', handlePointerDown);
+            svg.addEventListener('pointermove', handlePointerMove);
+            svg.addEventListener('pointerup', handlePointerUp);
+            svg.addEventListener('pointercancel', handlePointerCancel);
             speedBtn.addEventListener('click', buySpeedUpgrade);
             qualityBtn.addEventListener('click', buyQualityUpgrade);
             expandBtn.addEventListener('click', buyExpansionUpgrade);
@@ -819,8 +845,8 @@
                 updateScore(-currentExpansionCost);
                 expansionLevel++; worldRadius *= EXPANSION_FACTOR;
                 worldBoundary.setAttribute('r', worldRadius.toFixed(2));
+                fitView();
                 currentExpansionCost *= EXPANSION_COST_MULTIPLIER;
-                if (expansionLevel === 1) document.getElementById('zoomControls').style.display = "block";
                 updateButtonStates(); spawnFloatingText(0, -50, "EXPANDED!", false);
             } else spawnFloatingText(0, 0, "Too Expensive!", true);
         }
