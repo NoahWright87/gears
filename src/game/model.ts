@@ -17,23 +17,34 @@ export type Attach =
   /** Rides on `parent`'s axle, one layer up. */
   | { kind: "axle"; parent: number };
 
-export type GearPiece = {
+type PieceBase = {
   id: number;
-  type: "gear";
+  /** Teeth on the piece's gear (a crank's is built in and fixed). */
   teeth: number;
   /** Layer. */
   z: number;
-  /** Material tier, an index into MATERIALS. */
+  /** Material tier, an index into MATERIALS. Cranks stay at 0. */
   tier: number;
   attach: Attach;
-  /** Turns on its own. A stand-in for the crank until power arrives (phase 3). */
-  driver?: boolean;
+};
+
+export type GearPiece = PieceBase & { type: "gear" };
+
+/**
+ * A hand crank: a generator with a built-in gear and battery (§5). Tapping it
+ * charges the battery; the battery powers its network.
+ */
+export type CrankPiece = PieceBase & {
+  type: "crank";
+  /** Upgrade levels: energy per tap, and battery size. */
+  tapLevel: number;
+  batteryLevel: number;
 };
 
 /** Pieces in placement order; a piece's parent always comes before it. */
-export type Piece = GearPiece;
+export type Piece = GearPiece | CrankPiece;
 
-export type SolvedGear = GearPiece &
+export type SolvedGear = Piece &
   GearDims & {
     x: number;
     y: number;
@@ -46,9 +57,12 @@ export type Edge = { to: number; kind: "mesh" | "axle" };
 
 export type Network = {
   id: number;
-  /** The driver if the network has one, else its first gear. */
+  /** A generator if the network has one, else its first gear. */
   anchor: number;
+  /** True when the network has at least one generator. */
   powered: boolean;
+  /** Generators (cranks) in the network. */
+  generators: number[];
   members: number[];
 };
 
@@ -127,10 +141,11 @@ export function solve(pieces: readonly Piece[]): Solved {
   // Networks: connected groups. Speeds follow from the anchor: shared axles
   // turn together, meshing gears turn the other way at the tooth ratio.
   const networks: Network[] = [];
-  const ordered = [...list].sort((a, b) => Number(!!b.driver) - Number(!!a.driver));
+  const isGenerator = (g: SolvedGear) => g.type === "crank";
+  const ordered = [...list].sort((a, b) => Number(isGenerator(b)) - Number(isGenerator(a)));
   for (const start of ordered) {
     if (start.network !== -1) continue;
-    const net: Network = { id: networks.length, anchor: start.id, powered: false, members: [] };
+    const net: Network = { id: networks.length, anchor: start.id, powered: false, generators: [], members: [] };
     networks.push(net);
     start.network = net.id;
     start.ratio = 1;
@@ -138,7 +153,10 @@ export function solve(pieces: readonly Piece[]): Solved {
     while (queue.length) {
       const g = queue.shift()!;
       net.members.push(g.id);
-      if (g.driver) net.powered = true;
+      if (isGenerator(g)) {
+        net.powered = true;
+        net.generators.push(g.id);
+      }
       for (const e of edges.get(g.id)!) {
         const h = byId.get(e.to)!;
         if (h.network !== -1) continue;

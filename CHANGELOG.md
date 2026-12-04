@@ -2,6 +2,11 @@
 
 ## WIP
 
+- Game: power. The machine now starts as a hand crank turning one gear. Tap the crank to charge its battery (the amber ring); while it has charge, its network turns at full speed and earns. Every gear draws power, so bigger machines drain the battery faster. When it runs flat, the gears coast to a stop and the crank pulses until you tap it again.
+- Game: tap a crank to open its popover: battery, energy per tap, the network's draw and how long the charge will last, plus upgrades for a stronger crank and a bigger battery.
+- Game: the build menu has a Crank. Each extra crank costs more; place one next to a separate machine to power it. Gears with no crank in their network stay still.
+- Game: better gear materials draw less power (each tier needs 80% of the one below). The gear popover shows a gear's draw.
+- Game: the HUD shows total stored power next to funds.
 - Game: tap (or click) a gear to open its popover: material, teeth, speed and cash per turn, plus an Upgrade button that moves that one gear up a material tier right away. Tap elsewhere, press Esc or ×, to close it. On phones the popover sits beside, below or above the gear so it never covers it.
 - Game: the bottom bar is now a build menu (just Gear for now) instead of upgrade buttons. Speed and Material upgrades are gone; new gears start as Wood and speed is fixed until power arrives.
 - Game: each material tier earns 1.6× the one below; upgrade prices grow with the gear's size, layer and tier (`src/game/economy.ts`).

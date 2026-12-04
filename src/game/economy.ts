@@ -1,11 +1,10 @@
 /**
- * Cash and speed numbers. All of this is tuning; see docs/game-design.md §4
- * for where it's headed once power arrives (phase 3).
+ * Cash numbers. All of this is tuning. Power and speed live in power.ts.
  */
 import { gearCost } from "./geometry";
 import { MAX_TIER, material } from "./materials";
 
-/** Driver speed in degrees per frame at 60 fps. Power replaces this in phase 3. */
+/** Speed of a network's anchor at 1× power, in degrees per frame at 60 fps. */
 export const BASE_SPEED = 0.5;
 
 /** Upgrading costs the gear's price times this, times UPGRADE_GROWTH per tier already gained. */
@@ -23,7 +22,7 @@ export function upgradeCost(teeth: number, z: number, tier: number): number | nu
   return Math.ceil(gearCost(teeth, z) * UPGRADE_BASE * UPGRADE_GROWTH ** tier);
 }
 
-/** Revolutions per minute for a gear turning at `ratio` times the driver. */
-export function rpm(ratio: number): number {
-  return (Math.abs(ratio) * BASE_SPEED * 60 * 60) / 360;
+/** Revolutions per minute for a gear turning at `ratio` times its anchor, at `speed` × base. */
+export function rpm(ratio: number, speed = 1): number {
+  return (Math.abs(ratio) * speed * BASE_SPEED * 60 * 60) / 360;
 }

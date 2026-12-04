@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { START_TEETH, gearDims } from "./geometry";
 import { contact, initialPhases, phaseFrom, solve, type Piece, type Solved } from "./model";
 import { applyPlacement, findPlacement } from "./placement";
+import { CRANK_TEETH } from "./power";
 
 function startMachine() {
   const pieces: Piece[] = [
-    { id: 0, type: "gear", teeth: START_TEETH, z: 0, tier: 0, attach: { kind: "free", x: 0, y: 0 }, driver: true },
+    { id: 0, type: "gear", teeth: START_TEETH, z: 0, tier: 0, attach: { kind: "free", x: 0, y: 0 } },
   ];
   const solved = solve(pieces);
   return { pieces, solved, angles: initialPhases(solved), nextId: 1 };
@@ -76,6 +77,44 @@ describe("findPlacement", () => {
     const small = findPlacement(solved, angles, { x: 5, y: 0 }, 1)!;
     const big = findPlacement(solved, angles, { x: 50, y: 0 }, 1)!;
     expect(big.teeth).toBeGreaterThan(small.teeth);
+  });
+});
+
+describe("placing a crank (fixed-size built-in gear)", () => {
+  it("only offers its own tooth count, meshing or free-standing", () => {
+    const { solved, angles } = startMachine();
+    const near = findPlacement(solved, angles, { x: 110, y: 0 }, 0, { teeth: CRANK_TEETH })!;
+    expect(near.teeth).toBe(CRANK_TEETH);
+    expect(near.attach.kind).toBe("mesh");
+    const far = findPlacement(solved, angles, { x: 3000, y: 0 }, 0, { teeth: CRANK_TEETH })!;
+    expect(far.teeth).toBe(CRANK_TEETH);
+    expect(far.attach.kind).toBe("free");
+  });
+
+  it("never stacks on an axle", () => {
+    const { solved, angles } = startMachine();
+    const c = findPlacement(solved, angles, { x: 20, y: 0 }, 1, { teeth: CRANK_TEETH });
+    expect(c?.attach.kind).not.toBe("axle");
+  });
+
+  it("can't carry a gear on its own axle", () => {
+    const pieces: Piece[] = [
+      { id: 0, type: "crank", teeth: CRANK_TEETH, z: 0, tier: 0, attach: { kind: "free", x: 0, y: 0 }, tapLevel: 0, batteryLevel: 0 },
+    ];
+    const solved = solve(pieces);
+    const c = findPlacement(solved, initialPhases(solved), { x: 10, y: 0 }, 1);
+    expect(c?.attach.kind).not.toBe("axle");
+  });
+
+  it("powers the network it joins", () => {
+    const m = startMachine();
+    expect(m.solved.networks[0].powered).toBe(false);
+    const c = findPlacement(m.solved, m.angles, { x: 110, y: 0 }, 0, { teeth: CRANK_TEETH })!;
+    const after = applyPlacement(m.pieces, m.solved, m.angles, c, 1, 0, "crank");
+    expect(after.networks).toHaveLength(1);
+    expect(after.networks[0].powered).toBe(true);
+    expect(after.networks[0].generators).toEqual([1]);
+    expect(after.networks[0].anchor).toBe(1);
   });
 });
 

@@ -1,6 +1,6 @@
 # Gears: Game Design
 
-Status: agreed in discussion. Phases 1 and 2 (§10) are built; the rest is not yet.
+Status: agreed in discussion. Phases 1–3 (§10) are built; the rest is not yet.
 
 ## What Gears is
 
@@ -280,7 +280,7 @@ Each phase leaves the game playable.
 2. **Interaction** (done; the popover's *Extend axle* and *Mount* arrive with phases 4 and 6)
    - Tap a gear to open its popover; material tiers.
    - The build menu; remove the Speed, Quality and Expand buttons.
-3. **Power**
+3. **Power** (done; with only cranks, a charged network runs at 1×. Supply ÷ demand above 1× arrives with the windmill)
    - The crank box with its battery, networks, speed from supply ÷ demand.
    - The separate on-screen speed curve; coasting to a stop.
 4. **Depth**

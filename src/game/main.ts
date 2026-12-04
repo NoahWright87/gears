@@ -1,14 +1,27 @@
 /**
- * The game page: camera, input, rendering, the gear popover and the
+ * The game page: camera, input, rendering, the piece popover and the
  * animation loop. Geometry and placement rules live in model.ts and
- * placement.ts; cash numbers in economy.ts.
+ * placement.ts; cash numbers in economy.ts; power in power.ts.
  */
 import "../game-chrome";
 import { BASE_SPEED, earnPerTurn, rpm, upgradeCost } from "./economy";
 import { START_TEETH, gearOutline } from "./geometry";
 import { MATERIALS, material } from "./materials";
-import { gearAt, initialPhases, solve, type Piece, type Solved, type SolvedGear } from "./model";
+import { gearAt, initialPhases, solve, type CrankPiece, type Piece, type Solved, type SolvedGear } from "./model";
 import { applyPlacement, findPlacement, type Candidate } from "./placement";
+import {
+  CRANK_TEETH,
+  carrySpeeds,
+  crankCapacity,
+  crankCost,
+  crankTapEnergy,
+  crankUpgradeCost,
+  demand,
+  gearDraw,
+  stepPower,
+  stored,
+  visualSpeed,
+} from "./power";
 
 // --- Tuning ---------------------------------------------------------------
 
@@ -51,31 +64,34 @@ const popover = byId("gearPopover");
 const popSwatch = byId("popSwatch");
 const popTitle = byId("popTitle");
 const popClose = byId("popClose");
-const popTeeth = byId("popTeeth");
-const popSpeed = byId("popSpeed");
-const popEarns = byId("popEarns");
-const popUpgrade = byId<HTMLButtonElement>("popUpgrade");
+const popStats = byId("popStats");
+const popActions = byId("popActions");
 const popMaxed = byId("popMaxed");
-const popNext = byId("popNext");
-const popNextSwatch = byId("popNextSwatch");
-const popCost = byId("popCost");
+const powerEl = byId("powerValue");
+const crankCostEl = byId("crankCost");
 
 // --- State ----------------------------------------------------------------
 
+/** The opening machine: a hand crank turning one gear. */
 const pieces: Piece[] = [
-  { id: 0, type: "gear", teeth: START_TEETH, z: 0, tier: 0, attach: { kind: "free", x: 0, y: 0 }, driver: true },
+  { id: 0, type: "crank", teeth: CRANK_TEETH, z: 0, tier: 0, attach: { kind: "free", x: -50, y: 0 }, tapLevel: 0, batteryLevel: 0 },
+  { id: 1, type: "gear", teeth: START_TEETH, z: 0, tier: 0, attach: { kind: "mesh", parent: 0, angle: 0 } },
 ];
-let nextId = 1;
+let nextId = 2;
 let solved: Solved = solve(pieces);
 /** Current rotation of each gear, in degrees. */
 const angles = initialPhases(solved);
-/** Degrees turned since the gear last paid out. */
+/** Degrees turned (at true speed) since the gear last paid out. */
 const turned = new Map<number, number>();
+/** Energy in each crank's battery. The first starts half full so the machine is moving. */
+const energy = new Map<number, number>([[0, crankCapacity(0) / 2]]);
+/** Each network's current speed, × base, indexed by network id. Eases toward its target. */
+let speeds: number[] = [];
 
 let score = STARTING_SCORE;
-/** What the build menu will place. Only gears exist so far. */
-let buildPiece = "gear";
-/** Gear whose popover is open. */
+/** What the build menu will place. */
+let buildPiece: Piece["type"] = "gear";
+/** Piece whose popover is open. */
 let selectedId: number | null = null;
 /** Gear under the mouse. */
 let hoveredId: number | null = null;
@@ -99,12 +115,12 @@ function addScore(amount: number) {
   updateButtons();
 }
 
-function spawnFloatingText(x: number, y: number, text: string, isCost = false) {
+function spawnFloatingText(x: number, y: number, text: string, isCost = false, extra = "") {
   const el = document.createElementNS(SVG_NS, "text");
   el.setAttribute("x", String(x));
   el.setAttribute("y", String(y));
   el.setAttribute("font-size", (20 / cam.zoom).toFixed(2));
-  el.setAttribute("class", `floating-score${isCost ? " cost" : ""}`);
+  el.setAttribute("class", `floating-score${isCost ? " cost" : ""}${extra ? ` ${extra}` : ""}`);
   el.textContent = text;
   effectContainer.appendChild(el);
   setTimeout(() => el.remove(), 2500);
@@ -130,6 +146,19 @@ function materialPaint(t: number): string {
     defs.appendChild(pattern);
   }
   return `url(#${id})`;
+}
+
+function crankPiece(id: number): CrankPiece | undefined {
+  const p = pieces.find((q) => q.id === id);
+  return p?.type === "crank" ? p : undefined;
+}
+
+const cranksBuilt = () => pieces.filter((p) => p.type === "crank").length;
+
+/** Re-solves after the machine changed, keeping network speeds steady. */
+function setSolved(next: Solved) {
+  speeds = carrySpeeds(solved, next, speeds);
+  solved = next;
 }
 
 // --- Camera ---------------------------------------------------------------
@@ -204,36 +233,88 @@ function handleResize() {
 
 // --- Rendering ------------------------------------------------------------
 
+/** Each piece's outer group (positioned, never rotated). */
 const gearEls = new Map<number, SVGGElement>();
+/** The parts of each piece that turn with it. */
+const spinEls = new Map<number, SVGGElement[]>();
+/** Battery gauges on cranks. */
+const batteryEls = new Map<number, { arc: SVGPathElement; r: number; shown: number }>();
 
-function gearTransform(g: SolvedGear) {
-  return `translate(${g.x.toFixed(2)} ${g.y.toFixed(2)}) rotate(${(angles.get(g.id) ?? 0).toFixed(2)})`;
+function svgEl<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  return el;
 }
 
-/** Rebuilds the gear elements. Call after the machine or the viewed layer changes. */
+const spinTransform = (id: number) => `rotate(${(angles.get(id) ?? 0).toFixed(2)})`;
+
+/** An arc from 12 o'clock, clockwise, covering fraction f of a circle of radius r. */
+function arcPath(r: number, f: number) {
+  if (f <= 0) return "";
+  if (f >= 0.999) return `M 0 ${-r} A ${r} ${r} 0 1 1 0 ${r} A ${r} ${r} 0 1 1 0 ${-r}`;
+  const a = f * 2 * Math.PI - Math.PI / 2;
+  return `M 0 ${-r} A ${r} ${r} 0 ${f > 0.5 ? 1 : 0} 1 ${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
+}
+
+/** Rebuilds the piece elements. Call after the machine or the viewed layer changes. */
 function render() {
   gearContainer.replaceChildren();
   gearEls.clear();
+  spinEls.clear();
+  batteryEls.clear();
   const visible = solved.list.filter((g) => g.z <= viewLayer + 1).sort((a, b) => a.z - b.z);
   for (const g of visible) {
-    const group = document.createElementNS(SVG_NS, "g");
+    const group = svgEl("g", { transform: `translate(${g.x.toFixed(2)} ${g.y.toFixed(2)})` });
     let cls = `gear-group layer-${Math.min(g.z, 3)}`;
+    if (g.type === "crank") cls += " crank";
     if (g.z < viewLayer) cls += " layer-below";
     else if (g.z > viewLayer) cls += " layer-above";
     if (g.id === selectedId) cls += " is-selected";
     if (g.id === hoveredId) cls += " is-hovered";
     group.setAttribute("class", cls);
-    group.setAttribute("transform", gearTransform(g));
 
-    const path = document.createElementNS(SVG_NS, "path");
-    path.setAttribute("d", gearOutline(g.teeth, g.z));
-    path.setAttribute("fill-rule", "evenodd");
-    path.setAttribute("class", "gear-path");
-    paintGear(path, g.tier);
-    group.appendChild(path);
+    const spin = svgEl("g", { transform: spinTransform(g.id) });
+    const path = svgEl("path", { d: gearOutline(g.teeth, g.z), "fill-rule": "evenodd", class: "gear-path" });
+    if (g.type === "gear") paintGear(path, g.tier);
+    spin.appendChild(path);
+    group.appendChild(spin);
+    const spins = [spin];
+
+    if (g.type === "crank") {
+      // Battery gauge (stays upright), then the handle on top (turns).
+      const r = g.rRoot * 0.62;
+      const width = g.module * 1.3;
+      group.appendChild(svgEl("circle", { r, class: "crank-battery-track", "stroke-width": width }));
+      const arc = svgEl("path", { class: "crank-battery", "stroke-width": width });
+      group.appendChild(arc);
+      batteryEls.set(g.id, { arc, r, shown: -1 });
+      const handle = svgEl("g", { transform: spinTransform(g.id), class: "crank-handle" });
+      const reach = g.rRoot * 0.78;
+      handle.appendChild(svgEl("line", { x1: 0, y1: 0, x2: reach, y2: 0, "stroke-width": g.module * 1.1 }));
+      handle.appendChild(svgEl("circle", { r: g.module * 0.9 }));
+      handle.appendChild(svgEl("circle", { cx: reach, r: g.module * 1.3, class: "crank-knob" }));
+      group.appendChild(handle);
+      spins.push(handle);
+    }
 
     gearContainer.appendChild(group);
     gearEls.set(g.id, group);
+    spinEls.set(g.id, spins);
+  }
+  updateBatteries();
+}
+
+/** Redraws crank gauges whose charge has visibly changed. */
+function updateBatteries() {
+  for (const [id, b] of batteryEls) {
+    const crank = crankPiece(id);
+    if (!crank) continue;
+    const f = Math.min(1, (energy.get(id) ?? 0) / crankCapacity(crank.batteryLevel));
+    const shown = Math.round(f * 200) / 200;
+    if (shown === b.shown) continue;
+    b.shown = shown;
+    b.arc.setAttribute("d", arcPath(b.r, shown));
+    gearEls.get(id)?.classList.toggle("is-flat", shown === 0);
   }
 }
 
@@ -258,6 +339,12 @@ function setHovered(id: number | null) {
 function updateButtons() {
   if (selectedId !== null) refreshPopover();
 
+  const nextCrank = crankCost(cranksBuilt());
+  crankCostEl.textContent = formatScore(nextCrank);
+  for (const b of buildItems) {
+    if (b.dataset.piece === "crank") b.classList.toggle("is-unaffordable", score < nextCrank);
+  }
+
   layerDisplay.textContent = `L${String(viewLayer).padStart(2, "0")}`;
   layerDownBtn.classList.toggle("disabled", viewLayer === 0);
   const arrow = layerUpBtn.querySelector(".hud-btn__arrow")!;
@@ -281,15 +368,24 @@ function hidePreview() {
 }
 
 /** Shows where a gear would go for this world point; returns the candidate or null. */
+/** The spot the selected build piece would go for world point p, with its price. */
+function candidateAt(p: { x: number; y: number }): Candidate | null {
+  if (buildPiece === "crank") {
+    const c = findPlacement(solved, angles, p, viewLayer, { teeth: CRANK_TEETH });
+    return c && { ...c, cost: crankCost(cranksBuilt()) };
+  }
+  return findPlacement(solved, angles, p, viewLayer);
+}
+
 function showPreviewAt(p: { x: number; y: number }): Candidate | null {
-  const c = findPlacement(solved, angles, p, viewLayer);
+  const c = candidateAt(p);
   if (!c) {
     hidePreview();
     return null;
   }
   previewGear.setAttribute("d", gearOutline(c.teeth, c.z));
   previewGear.setAttribute("transform", `translate(${c.x} ${c.y}) rotate(${c.angle})`);
-  previewGear.style.fill = materialPaint(0);
+  previewGear.style.fill = buildPiece === "crank" ? "var(--crank-fill)" : materialPaint(0);
   previewGear.classList.toggle("error", score < c.cost);
   previewCenter.setAttribute("cx", String(c.x));
   previewCenter.setAttribute("cy", String(c.y));
@@ -303,7 +399,7 @@ function showPreviewAt(p: { x: number; y: number }): Candidate | null {
 }
 
 function placeAt(p: { x: number; y: number }) {
-  const c = findPlacement(solved, angles, p, viewLayer);
+  const c = candidateAt(p);
   if (!c) return;
   if (score < c.cost) {
     spawnFloatingText(c.x, c.y, "Too expensive!", true);
@@ -312,22 +408,161 @@ function placeAt(p: { x: number; y: number }) {
   addScore(-c.cost);
   spawnFloatingText(c.x, c.y, `-${formatScore(c.cost)}`, true);
 
-  solved = applyPlacement(pieces, solved, angles, c, nextId++, 0);
+  const id = nextId++;
+  setSolved(applyPlacement(pieces, solved, angles, c, id, 0, buildPiece));
+  if (buildPiece === "crank") {
+    // Cranks are occasional; go back to building gears.
+    energy.set(id, 0);
+    selectBuildItem(buildItems.find((b) => b.dataset.piece === "gear")!);
+  }
   render();
+  updateButtons();
 }
 
-// --- Gear popover ---------------------------------------------------------
+// --- Piece popover --------------------------------------------------------
 
-function swatch(el: HTMLElement, tier: number) {
+function swatch(el: HTMLElement, tier: number | "crank") {
+  if (tier === "crank") {
+    el.style.background = "var(--crank-fill)";
+    return;
+  }
   const m = material(tier);
   el.style.background = m.texture ? `center / cover url("${m.texture.href}")` : m.fill;
 }
 
+/** One stat in the popover, and one upgrade button. Built on open, refreshed in place. */
+type Stat = { label: string; value: () => string };
+type Action = {
+  /** Button text, or null when there's nothing left to buy. */
+  label: () => string | null;
+  swatch?: () => number;
+  cost: () => number | null;
+  run: () => void;
+};
+type PopoverSpec = { title: () => string; swatch: () => number | "crank"; stats: Stat[]; actions: Action[] };
+let liveStats: Array<{ dd: HTMLElement; value: () => string }> = [];
+let liveActions: Array<{ btn: HTMLButtonElement; text: HTMLElement; swatchEl?: HTMLElement; costEl: HTMLElement; a: Action }> = [];
+
+function gearPopover(g: SolvedGear): PopoverSpec {
+  const live = () => solved.byId.get(g.id) ?? g;
+  const speed = () => speeds[live().network] ?? 0;
+  return {
+    title: () => `${material(live().tier).name} gear`,
+    swatch: () => live().tier,
+    stats: [
+      { label: "Teeth", value: () => String(g.teeth) },
+      { label: "Speed", value: () => (speed() > 0 ? `${rpm(live().ratio, speed()).toFixed(1)} rpm` : "Still") },
+      { label: "Per turn", value: () => formatScore(earnPerTurn(g.teeth, g.z, live().tier)) },
+      { label: "Draw", value: () => `${gearDraw(g.teeth, g.z, live().tier).toFixed(1)}/s` },
+    ],
+    actions: [
+      {
+        label: () => (upgradeCost(g.teeth, g.z, live().tier) === null ? null : `Upgrade to ${material(live().tier + 1).name}`),
+        swatch: () => live().tier + 1,
+        cost: () => upgradeCost(g.teeth, g.z, live().tier),
+        run: () => upgradeGear(g.id),
+      },
+    ],
+  };
+}
+
+function crankPopover(g: SolvedGear): PopoverSpec {
+  const crank = crankPiece(g.id)!;
+  const net = () => solved.networks[solved.byId.get(g.id)!.network];
+  const cap = () => crankCapacity(crank.batteryLevel);
+  return {
+    title: () => "Hand crank",
+    swatch: () => "crank",
+    stats: [
+      { label: "Battery", value: () => `${Math.floor(energy.get(g.id) ?? 0)}/${Math.round(cap())}` },
+      { label: "Per tap", value: () => String(Math.round(crankTapEnergy(crank.tapLevel))) },
+      { label: "Draw", value: () => `${demand(solved, net()).toFixed(1)}/s` },
+      {
+        label: "Runs",
+        value: () => {
+          const secs = stored(net(), energy) / demand(solved, net());
+          return secs >= 1 ? formatDuration(secs) : "Tap it!";
+        },
+      },
+    ],
+    actions: [
+      {
+        label: () =>
+          crankUpgradeCost("tap", crank.tapLevel) === null
+            ? null
+            : `Stronger crank: ${Math.round(crankTapEnergy(crank.tapLevel + 1))}/tap`,
+        cost: () => crankUpgradeCost("tap", crank.tapLevel),
+        run: () => upgradeCrank(g.id, "tap"),
+      },
+      {
+        label: () =>
+          crankUpgradeCost("battery", crank.batteryLevel) === null
+            ? null
+            : `Bigger battery: ${Math.round(crankCapacity(crank.batteryLevel + 1))}`,
+        cost: () => crankUpgradeCost("battery", crank.batteryLevel),
+        run: () => upgradeCrank(g.id, "battery"),
+      },
+    ],
+  };
+}
+
+function formatDuration(secs: number) {
+  if (secs < 60) return `${Math.floor(secs)}s`;
+  const m = Math.floor(secs / 60);
+  return m < 60 ? `${m}m ${Math.floor(secs % 60)}s` : `${Math.floor(m / 60)}h ${m % 60}m`;
+}
+
+let popTitleFn: () => string = () => "";
+let popSwatchFn: () => number | "crank" = () => 0;
+
 function openPopover(id: number) {
+  const g = solved.byId.get(id);
+  if (!g) return;
   markGear(selectedId, "is-selected", false);
   selectedId = id;
   markGear(selectedId, "is-selected", true);
   hidePreview();
+
+  const spec = g.type === "crank" ? crankPopover(g) : gearPopover(g);
+  popTitleFn = spec.title;
+  popSwatchFn = spec.swatch;
+  popStats.replaceChildren();
+  liveStats = spec.stats.map((st) => {
+    const row = document.createElement("div");
+    const dt = document.createElement("dt");
+    dt.textContent = st.label;
+    const dd = document.createElement("dd");
+    row.append(dt, dd);
+    popStats.appendChild(row);
+    return { dd, value: st.value };
+  });
+  popActions.replaceChildren();
+  liveActions = spec.actions.map((a) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "gear-popover__upgrade";
+    const text = document.createElement("span");
+    text.className = "gear-popover__upgrade-label";
+    btn.appendChild(text);
+    let swatchEl: HTMLElement | undefined;
+    if (a.swatch) {
+      swatchEl = document.createElement("span");
+      swatchEl.className = "gear-popover__swatch";
+      swatchEl.setAttribute("aria-hidden", "true");
+      btn.appendChild(swatchEl);
+    }
+    const costEl = document.createElement("span");
+    costEl.className = "gear-popover__cost";
+    btn.appendChild(costEl);
+    btn.addEventListener("click", () => {
+      const cost = a.cost();
+      if (cost === null || score < cost) return;
+      a.run();
+    });
+    popActions.appendChild(btn);
+    return { btn, text, swatchEl, costEl, a };
+  });
+
   popover.hidden = false;
   refreshPopover();
   positionPopover();
@@ -341,25 +576,29 @@ function closePopover() {
 }
 
 function refreshPopover() {
-  const g = selectedId !== null ? solved.byId.get(selectedId) : undefined;
-  if (!g) return closePopover();
-  const powered = solved.networks[g.network].powered;
-  swatch(popSwatch, g.tier);
-  popTitle.textContent = `${material(g.tier).name} gear`;
-  popTeeth.textContent = String(g.teeth);
-  popSpeed.textContent = powered ? `${rpm(g.ratio).toFixed(1)} rpm` : "Still";
-  popEarns.textContent = formatScore(earnPerTurn(g.teeth, g.z, g.tier));
-  const cost = upgradeCost(g.teeth, g.z, g.tier);
-  popUpgrade.hidden = cost === null;
-  popMaxed.hidden = cost !== null;
-  if (cost === null) return;
-  popNext.textContent = material(g.tier + 1).name;
-  swatch(popNextSwatch, g.tier + 1);
-  popCost.textContent = formatScore(cost);
-  popUpgrade.classList.toggle("disabled", score < cost);
-  popUpgrade.setAttribute("aria-disabled", String(score < cost));
+  if (selectedId === null || !solved.byId.has(selectedId)) return closePopover();
+  swatch(popSwatch, popSwatchFn());
+  popTitle.textContent = popTitleFn();
+  for (const st of liveStats) {
+    const v = st.value();
+    if (st.dd.textContent !== v) st.dd.textContent = v;
+  }
+  let anyLeft = false;
+  for (const { btn, text, swatchEl, costEl, a } of liveActions) {
+    const label = a.label();
+    const cost = a.cost();
+    btn.hidden = label === null || cost === null;
+    if (btn.hidden) continue;
+    anyLeft = true;
+    text.textContent = label;
+    if (swatchEl && a.swatch) swatch(swatchEl, a.swatch());
+    costEl.textContent = formatScore(cost!);
+    const short = score < cost!;
+    btn.classList.toggle("disabled", short);
+    btn.setAttribute("aria-disabled", String(short));
+  }
+  popMaxed.hidden = anyLeft;
 }
-
 /**
  * Puts the popover next to its gear without covering it: beside it if there's
  * room, else below or above, else wherever it fits best.
@@ -391,12 +630,12 @@ function positionPopover() {
   popover.style.top = `${spot.top}px`;
 }
 
-function upgradeSelected() {
-  const g = selectedId !== null ? solved.byId.get(selectedId) : undefined;
-  if (!g) return;
+function upgradeGear(id: number) {
+  const g = solved.byId.get(id);
+  const piece = pieces.find((p) => p.id === id);
+  if (!g || piece?.type !== "gear") return;
   const cost = upgradeCost(g.teeth, g.z, g.tier);
   if (cost === null || score < cost) return;
-  const piece = pieces.find((p) => p.id === g.id)!;
   piece.tier = g.tier = g.tier + 1;
   const path = gearEls.get(g.id)?.querySelector<SVGPathElement>(".gear-path");
   if (path) paintGear(path, g.tier);
@@ -404,7 +643,36 @@ function upgradeSelected() {
   addScore(-cost);
 }
 
-popUpgrade.addEventListener("click", upgradeSelected);
+function upgradeCrank(id: number, kind: "tap" | "battery") {
+  const crank = crankPiece(id);
+  const g = solved.byId.get(id);
+  if (!crank || !g) return;
+  const level = kind === "tap" ? crank.tapLevel : crank.batteryLevel;
+  const cost = crankUpgradeCost(kind, level);
+  if (cost === null || score < cost) return;
+  if (kind === "tap") crank.tapLevel++;
+  else crank.batteryLevel++;
+  spawnFloatingText(g.x, g.y, kind === "tap" ? "Stronger!" : "Bigger battery");
+  addScore(-cost);
+  for (const b of batteryEls.values()) b.shown = -1;
+  updateBatteries();
+}
+
+/** A tap on a crank: charge its battery. */
+function crankTap(id: number) {
+  const crank = crankPiece(id);
+  const g = solved.byId.get(id);
+  if (!crank || !g) return;
+  const cap = crankCapacity(crank.batteryLevel);
+  const before = energy.get(id) ?? 0;
+  const after = Math.min(cap, before + crankTapEnergy(crank.tapLevel));
+  energy.set(id, after);
+  if (after > before) spawnFloatingText(g.x, g.y - g.rOuter * 0.3, `+${Math.round(after - before)}`, false, "power");
+  else spawnFloatingText(g.x, g.y - g.rOuter * 0.3, "Full", false, "power");
+  updateBatteries();
+  updateButtons();
+}
+
 popClose.addEventListener("click", closePopover);
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closePopover();
@@ -513,6 +781,12 @@ function hoverAt(s: { x: number; y: number }) {
 /** A press that didn't drag: open a gear, dismiss the popover, or build. */
 function tap(ptr: Pointer) {
   if (pressedGear !== null) {
+    if (solved.byId.get(pressedGear)?.type === "crank") {
+      // Tapping a crank winds it; its popover stays open while you do.
+      crankTap(pressedGear);
+      if (pressedGear !== selectedId) openPopover(pressedGear);
+      return;
+    }
     if (pressedGear === selectedId) closePopover();
     else openPopover(pressedGear);
     return;
@@ -521,7 +795,7 @@ function tap(ptr: Pointer) {
     closePopover();
     return;
   }
-  if (buildPiece === "gear") placeAt(previewPoint(ptr));
+  placeAt(previewPoint(ptr));
 }
 
 function endPointer(e: PointerEvent, cancelled: boolean) {
@@ -563,7 +837,7 @@ svg.addEventListener(
 // --- Build menu and layers ------------------------------------------------
 
 function selectBuildItem(item: HTMLButtonElement) {
-  buildPiece = item.dataset.piece ?? "gear";
+  buildPiece = item.dataset.piece === "crank" ? "crank" : "gear";
   for (const b of buildItems) {
     const on = b === item;
     b.classList.toggle("is-selected", on);
@@ -607,22 +881,38 @@ window.addEventListener("keyup", (e) => {
 // --- Animation ------------------------------------------------------------
 
 let lastFrame = performance.now();
+let shownPower = "";
 function frame(now: number) {
-  const dt = Math.min(100, now - lastFrame) / (1000 / 60);
+  const dtSec = Math.min(0.1, (now - lastFrame) / 1000);
+  const dt = dtSec * 60; // frames at 60 fps
   lastFrame = now;
+  stepPower(solved, energy, speeds, dtSec);
+  const visual = speeds.map(visualSpeed);
   for (const g of solved.list) {
-    if (!solved.networks[g.network].powered) continue;
-    const delta = BASE_SPEED * g.ratio * dt;
-    angles.set(g.id, ((angles.get(g.id) ?? 0) + delta) % 360);
-    let t = (turned.get(g.id) ?? 0) + Math.abs(delta);
+    const speed = speeds[g.network] ?? 0;
+    if (speed === 0) continue;
+    angles.set(g.id, ((angles.get(g.id) ?? 0) + BASE_SPEED * g.ratio * visual[g.network] * dt) % 360);
+    for (const el of spinEls.get(g.id) ?? []) el.setAttribute("transform", spinTransform(g.id));
+    if (g.type !== "gear") continue; // generators make power, not cash
+    // Cash follows the true speed, however fast that is.
+    let t = (turned.get(g.id) ?? 0) + Math.abs(BASE_SPEED * g.ratio * speed * dt);
     if (t >= 360) {
-      t -= 360;
-      const points = earnPerTurn(g.teeth, g.z, g.tier);
+      const turns = Math.floor(t / 360);
+      t -= turns * 360;
+      const points = earnPerTurn(g.teeth, g.z, g.tier) * turns;
       addScore(points);
       if (g.z === viewLayer) spawnFloatingText(g.x, g.y, `+${formatScore(points)}`);
     }
     turned.set(g.id, t);
-    gearEls.get(g.id)?.setAttribute("transform", gearTransform(g));
+  }
+  updateBatteries();
+  let total = 0;
+  for (const e of energy.values()) total += e;
+  const power = String(Math.floor(total));
+  if (power !== shownPower) {
+    shownPower = power;
+    powerEl.textContent = power;
+    if (selectedId !== null) refreshPopover();
   }
   requestAnimationFrame(frame);
 }
@@ -637,4 +927,6 @@ addScore(0);
 requestAnimationFrame(frame);
 
 // Exposed for debugging in the console.
-Object.assign(window, { gears: { pieces, get solved() { return solved; }, MATERIALS } });
+Object.assign(window, {
+  gears: { pieces, energy, get solved() { return solved; }, get speeds() { return speeds; }, MATERIALS },
+});

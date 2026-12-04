@@ -7,6 +7,10 @@
   --hud-ink: var(--background);
   --hud-muted: color-mix(in srgb, var(--background) 60%, var(--foreground));
   --hud-raised: color-mix(in srgb, var(--hud) 82%, var(--background));
+  /* Hand crank: dark steel body, amber charge. */
+  --crank-fill: #5b6472;
+  --crank-stroke: #2c323b;
+  --power: #f5b301;
 }
 
 /* The HUD is a dark bar in light mode too. */
@@ -76,6 +80,24 @@ body.gears-game {
 }
 #gearSVG.over-gear { cursor: pointer; }
 
+/* Hand crank: a steel gear with a handle and a battery gauge. */
+.crank .gear-path { fill: var(--crank-fill); stroke: var(--crank-stroke); }
+.crank-battery-track { fill: none; stroke: rgba(0, 0, 0, 0.35); }
+.crank-battery { fill: none; stroke: var(--power); stroke-linecap: round; }
+.crank-handle line { stroke: var(--crank-stroke); stroke-linecap: round; }
+.crank-handle circle { fill: var(--crank-stroke); }
+.crank-handle .crank-knob { fill: #c9772b; stroke: var(--crank-stroke); stroke-width: 2; vector-effect: non-scaling-stroke; }
+
+/* A flat crank pulses to say "tap me". */
+.crank.is-flat .crank-battery-track { animation: crankPulse 1.4s ease-in-out infinite; }
+@keyframes crankPulse {
+  0%, 100% { stroke: rgba(0, 0, 0, 0.35); }
+  50% { stroke: color-mix(in srgb, var(--power) 70%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .crank.is-flat .crank-battery-track { animation: none; stroke: color-mix(in srgb, var(--power) 55%, transparent); }
+}
+
 /* Fit-to-screen button, floating over the board */
 .fit-btn {
   position: absolute;
@@ -123,6 +145,7 @@ body.gears-game {
 }
 
 .floating-score.cost { fill: var(--danger); }
+.floating-score.power { fill: var(--power); }
 
 @keyframes floatUp {
   0% { transform: translateY(0); opacity: 1; }
@@ -153,10 +176,18 @@ body.gears-game {
   grid-area: funds;
   justify-self: end;
   display: flex;
+  align-items: flex-end;
+  gap: var(--spacing-md);
+}
+
+.hud__stat {
+  display: flex;
   flex-direction: column;
   align-items: flex-end;
   line-height: 1;
 }
+
+.hud__stat--power .hud__funds-value { color: var(--power); font-size: 1.4rem; }
 
 .hud__funds-label {
   font-family: var(--font-family-heading);
@@ -245,6 +276,8 @@ body.gears-game {
   color: var(--hud-ink);
 }
 
+.build-item.is-unaffordable .hud-btn__cost { color: var(--danger); opacity: 1; }
+
 .build-item.is-selected {
   outline: 3px solid var(--warning, #eab308);
   outline-offset: 2px;
@@ -289,6 +322,7 @@ body.gears-game {
   .hud-btn { height: 3.5rem; }
   .hud-btn--layer { width: 3rem; }
   .hud__funds-value { font-size: 1.6rem; }
+  .hud__stat--power .hud__funds-value { font-size: 1.2rem; }
 }
 
 /* Placement preview: a ghost of the gear about to be placed */
@@ -380,8 +414,7 @@ body.gears-game {
 
 .gear-popover__stats {
   display: grid;
-  grid-template-columns: repeat(3, auto);
-  justify-content: space-between;
+  grid-template-columns: repeat(2, 1fr);
   gap: var(--spacing-sm);
   margin: var(--spacing-sm) 0 var(--spacing-md);
 }
@@ -422,6 +455,8 @@ body.gears-game {
 }
 
 .gear-popover__upgrade[hidden] { display: none; }
+.gear-popover__actions { display: flex; flex-direction: column; gap: var(--spacing-sm); }
+.gear-popover__note { margin: 0 0 var(--spacing-sm); }
 .gear-popover__note { margin: 0; color: var(--hud-muted); font-size: var(--text-sm, 0.875rem); }
 .gear-popover__upgrade:hover { background: color-mix(in srgb, var(--primary) 85%, var(--foreground)); }
 .gear-popover__upgrade:focus-visible { outline: 3px solid var(--warning, #eab308); outline-offset: 2px; }

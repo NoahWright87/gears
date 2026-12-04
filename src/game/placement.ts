@@ -55,7 +55,7 @@ export function evaluateSpot(
   let parent: SolvedGear | undefined;
   if (attach.kind === "axle") {
     parent = s.byId.get(attach.parent);
-    if (!parent || parent.z !== spot.z - 1 || s.axleParents.has(parent.id)) return null;
+    if (!parent || parent.type !== "gear" || parent.z !== spot.z - 1 || s.axleParents.has(parent.id)) return null;
   }
 
   // Speed: within one network, every neighbour must imply the same speed for
@@ -117,6 +117,14 @@ export function evaluateSpot(
 
 const clampTeeth = (n: number) => Math.max(MIN_TEETH, Math.min(MAX_TEETH, n));
 
+export type PlacementOptions = {
+  /**
+   * Only offer this tooth count, for pieces with a fixed built-in gear (the
+   * crank). Fixed-size pieces never stack on an axle.
+   */
+  teeth?: number;
+};
+
 /**
  * The best spot for a new gear on layer z near point p, or null.
  *
@@ -131,13 +139,15 @@ export function findPlacement(
   angles: ReadonlyMap<number, number>,
   p: Point,
   z: number,
+  opts: PlacementOptions = {},
 ): Candidate | null {
+  const fixed = opts.teeth;
   const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
   // 1. Stack on an axle.
-  if (z > 0) {
+  if (z > 0 && fixed === undefined) {
     const below = (s.byLayer.get(z - 1) ?? [])
-      .filter((g) => !s.axleParents.has(g.id) && dist(g, p) <= g.rOuter)
+      .filter((g) => g.type === "gear" && !s.axleParents.has(g.id) && dist(g, p) <= g.rOuter)
       .sort((a, b) => dist(a, p) - dist(b, p));
     for (const g of below) {
       const { module } = gearDims(MIN_TEETH, z);
@@ -161,7 +171,8 @@ export function findPlacement(
     const half = g.module / 2;
     const n0 = clampTeeth(Math.round((d - g.rPitch) / half));
     const a0 = Math.atan2(p.y - g.y, p.x - g.x);
-    for (let n = Math.min(MAX_TEETH, n0 + 2); n >= MIN_TEETH; n--) {
+    const [hi, lo] = fixed === undefined ? [Math.min(MAX_TEETH, n0 + 2), MIN_TEETH] : [fixed, fixed];
+    for (let n = hi; n >= lo; n--) {
       const reach = g.rPitch + n * half;
       for (let k = 0; k <= 2 * ANGLE_STEPS; k++) {
         // 0, +1, -1, +2, -2, ... so the nearest angles come first.
@@ -182,7 +193,8 @@ export function findPlacement(
   if (best && bestScore <= best.rPitch * 0.5) return best;
 
   // 3. Stand alone.
-  for (let n = FREE_TEETH; n >= MIN_TEETH; n--) {
+  const [freeHi, freeLo] = fixed === undefined ? [FREE_TEETH, MIN_TEETH] : [fixed, fixed];
+  for (let n = freeHi; n >= freeLo; n--) {
     const c = evaluateSpot(s, angles, { x: p.x, y: p.y, teeth: n, z }, { kind: "free", x: p.x, y: p.y });
     if (c) return c;
   }
@@ -193,9 +205,10 @@ export function findPlacement(
 }
 
 /**
- * Adds candidate `c` to the machine as piece `id`, returning the new solved
- * state. `angles` is updated: the new gear gets its starting rotation, and any
- * other network it just joined turns to line its teeth up.
+ * Adds candidate `c` to the machine as piece `id` (a gear of material `tier`,
+ * or a crank), returning the new solved state. `angles` is updated: the new
+ * piece gets its starting rotation, and any other network it just joined
+ * turns to line its teeth up.
  */
 export function applyPlacement(
   pieces: Piece[],
@@ -204,8 +217,10 @@ export function applyPlacement(
   c: Candidate,
   id: number,
   tier: number,
+  type: Piece["type"] = "gear",
 ): Solved {
-  pieces.push({ id, type: "gear", teeth: c.teeth, z: c.z, tier, attach: c.attach });
+  const base = { id, teeth: c.teeth, z: c.z, attach: c.attach };
+  pieces.push(type === "crank" ? { ...base, type, tier: 0, tapLevel: 0, batteryLevel: 0 } : { ...base, type, tier });
   const after = solve(pieces);
   angles.set(id, c.angle);
   const refNet = c.refId !== undefined ? before.byId.get(c.refId)?.network : undefined;

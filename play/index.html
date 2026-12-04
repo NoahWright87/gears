@@ -32,17 +32,10 @@
                 <h2 id="popTitle" class="gear-popover__title">Wood gear</h2>
                 <button type="button" id="popClose" class="gear-popover__close" aria-label="Close">×</button>
             </div>
-            <dl class="gear-popover__stats">
-                <div><dt>Teeth</dt><dd id="popTeeth">24</dd></div>
-                <div><dt>Speed</dt><dd id="popSpeed">5 rpm</dd></div>
-                <div><dt>Per turn</dt><dd id="popEarns">117</dd></div>
-            </dl>
-            <p id="popMaxed" class="gear-popover__note" hidden>Top material. Nothing left to upgrade.</p>
-            <button type="button" id="popUpgrade" class="gear-popover__upgrade">
-                <span class="gear-popover__upgrade-label">Upgrade to <span id="popNext">Iron</span></span>
-                <span id="popNextSwatch" class="gear-popover__swatch" aria-hidden="true"></span>
-                <span id="popCost" class="gear-popover__cost">400</span>
-            </button>
+            <!-- Stats and upgrade buttons are filled in by src/game/main.ts for the tapped piece. -->
+            <dl id="popStats" class="gear-popover__stats"></dl>
+            <p id="popMaxed" class="gear-popover__note" hidden>Fully upgraded. Nothing left to buy.</p>
+            <div id="popActions" class="gear-popover__actions"></div>
         </div>
         <button type="button" id="fitBtn" class="fit-btn" aria-label="Fit machine to screen" title="Fit to screen">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/></svg>
@@ -55,6 +48,11 @@
             <button type="button" class="hud-btn build-item is-selected" data-piece="gear" aria-pressed="true" data-tip="Gear">
                 <svg class="hud-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l1.6 2.6 3-.8.3 3 2.9 1.1-1.3 2.8 1.3 2.8-2.9 1.1-.3 3-3-.8L12 21.5l-1.6-2.6-3 .8-.3-3-2.9-1.1L5.5 12 4.2 9.2l2.9-1.1.3-3 3 .8z"/><circle cx="12" cy="12" r="3"/></svg>
                 <span class="hud-btn__label">Gear</span>
+            </button>
+            <button type="button" class="hud-btn build-item" data-piece="crank" aria-pressed="false" data-tip="Hand crank: tap it to charge its battery">
+                <svg class="hud-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 12h6"/><circle cx="18" cy="12" r="2"/><circle cx="12" cy="12" r="1.5"/></svg>
+                <span class="hud-btn__label">Crank</span>
+                <span id="crankCost" class="hud-btn__cost">300</span>
             </button>
         </div>
 
@@ -70,8 +68,14 @@
         </div>
 
         <div class="hud__funds">
-            <span class="hud__funds-label">Funds</span>
-            <span id="canvasScore" class="hud__funds-value">500</span>
+            <div class="hud__stat hud__stat--power" title="Energy stored in your cranks">
+                <span class="hud__funds-label">Power</span>
+                <span id="powerValue" class="hud__funds-value">0</span>
+            </div>
+            <div class="hud__stat">
+                <span class="hud__funds-label">Funds</span>
+                <span id="canvasScore" class="hud__funds-value">500</span>
+            </div>
         </div>
     </footer>
 </body>
