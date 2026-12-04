@@ -1,32 +1,25 @@
 /**
- * The game page: camera, input, rendering, the animation loop and the
- * (temporary, pre-power) economy. Geometry and placement rules live in
- * model.ts and placement.ts.
+ * The game page: camera, input, rendering, the gear popover and the
+ * animation loop. Geometry and placement rules live in model.ts and
+ * placement.ts; cash numbers in economy.ts.
  */
 import "../game-chrome";
+import { BASE_SPEED, earnPerTurn, rpm, upgradeCost } from "./economy";
 import { START_TEETH, gearOutline } from "./geometry";
-import { MATERIALS, MAX_TIER, material } from "./materials";
-import { initialPhases, solve, type Piece, type Solved, type SolvedGear } from "./model";
+import { MATERIALS, material } from "./materials";
+import { gearAt, initialPhases, solve, type Piece, type Solved, type SolvedGear } from "./model";
 import { applyPlacement, findPlacement, type Candidate } from "./placement";
 
 // --- Tuning ---------------------------------------------------------------
 
 const STARTING_SCORE = 500;
 
-const INITIAL_SPEED = 0.3; // degrees per frame (at 60 fps) for the driver
-const SPEED_INCREMENT = 0.2;
-const INITIAL_SPEED_COST = 250;
-const SPEED_COST_MULTIPLIER = 1.5;
-
-const INITIAL_MATERIAL_COST = 500;
-const MATERIAL_COST_MULTIPLIER = 3;
-
 const INITIAL_LAYER_COST = 5000;
 const LAYER_COST_MULTIPLIER = 4;
 
 const MIN_ZOOM = 0.05;
 const MAX_ZOOM = 4;
-/** Screen pixels a mouse must move with the button down before it pans instead of placing. */
+/** Screen pixels a press must move before it counts as a drag rather than a tap. */
 const DRAG_THRESHOLD = 5;
 /** Touch previews sit this far above the finger so it doesn't hide them. */
 const TOUCH_LIFT_PX = 48;
@@ -48,17 +41,24 @@ const previewGear = byId<SVGPathElement>("previewGear");
 const previewCenter = byId<SVGCircleElement>("previewCenter");
 const previewText = byId<SVGTextElement>("previewText");
 const scoreEl = byId("canvasScore");
-const speedBtn = byId("speedBtn");
-const speedBtnLabel = byId("speedBtnLabel");
-const speedCostEl = byId("speedTooltipCost");
-const qualityBtn = byId("qualityBtn");
-const qualityBtnLabel = byId("qualityBtnLabel");
-const qualityCostEl = byId("qualityTooltipCost");
 const layerDisplay = byId("layerDisplay");
 const layerUpBtn = byId("layerUpBtn");
 const layerDownBtn = byId("layerDownBtn");
 const layerCostEl = byId("layerTooltipCost");
 const fitBtn = byId("fitBtn");
+const buildItems = [...document.querySelectorAll<HTMLButtonElement>(".build-item")];
+const popover = byId("gearPopover");
+const popSwatch = byId("popSwatch");
+const popTitle = byId("popTitle");
+const popClose = byId("popClose");
+const popTeeth = byId("popTeeth");
+const popSpeed = byId("popSpeed");
+const popEarns = byId("popEarns");
+const popUpgrade = byId<HTMLButtonElement>("popUpgrade");
+const popMaxed = byId("popMaxed");
+const popNext = byId("popNext");
+const popNextSwatch = byId("popNextSwatch");
+const popCost = byId("popCost");
 
 // --- State ----------------------------------------------------------------
 
@@ -73,11 +73,12 @@ const angles = initialPhases(solved);
 const turned = new Map<number, number>();
 
 let score = STARTING_SCORE;
-let speedLevel = 1;
-let rotationSpeed = INITIAL_SPEED;
-let speedCost = INITIAL_SPEED_COST;
-let tier = 0;
-let materialCost = INITIAL_MATERIAL_COST;
+/** What the build menu will place. Only gears exist so far. */
+let buildPiece = "gear";
+/** Gear whose popover is open. */
+let selectedId: number | null = null;
+/** Gear under the mouse. */
+let hoveredId: number | null = null;
 let viewLayer = 0;
 let maxLayer = 0;
 let layerCost = INITIAL_LAYER_COST;
@@ -134,6 +135,7 @@ function materialPaint(t: number): string {
 // --- Camera ---------------------------------------------------------------
 
 function applyCamera() {
+  closePopover();
   cameraGroup.setAttribute("transform", `translate(${cam.x.toFixed(2)} ${cam.y.toFixed(2)}) scale(${cam.zoom})`);
   // Keep the dot grid in world space; thin it out when zoomed far out.
   let spacing = GRID * cam.zoom;
@@ -218,6 +220,8 @@ function render() {
     let cls = `gear-group layer-${Math.min(g.z, 3)}`;
     if (g.z < viewLayer) cls += " layer-below";
     else if (g.z > viewLayer) cls += " layer-above";
+    if (g.id === selectedId) cls += " is-selected";
+    if (g.id === hoveredId) cls += " is-hovered";
     group.setAttribute("class", cls);
     group.setAttribute("transform", gearTransform(g));
 
@@ -225,8 +229,7 @@ function render() {
     path.setAttribute("d", gearOutline(g.teeth, g.z));
     path.setAttribute("fill-rule", "evenodd");
     path.setAttribute("class", "gear-path");
-    path.style.fill = materialPaint(g.tier);
-    path.style.stroke = material(g.tier).stroke;
+    paintGear(path, g.tier);
     group.appendChild(path);
 
     gearContainer.appendChild(group);
@@ -234,19 +237,26 @@ function render() {
   }
 }
 
-function updateButtons() {
-  speedBtnLabel.textContent = `Lvl ${speedLevel}`;
-  speedCostEl.textContent = formatScore(speedCost);
-  speedBtn.classList.toggle("disabled", score < speedCost);
+function paintGear(path: SVGPathElement, tier: number) {
+  path.style.fill = materialPaint(tier);
+  path.style.stroke = material(tier).stroke;
+}
 
-  qualityBtnLabel.textContent = material(tier).name;
-  if (tier >= MAX_TIER) {
-    qualityCostEl.textContent = "";
-    qualityBtn.classList.add("disabled");
-  } else {
-    qualityCostEl.textContent = formatScore(materialCost);
-    qualityBtn.classList.toggle("disabled", score < materialCost);
-  }
+/** Toggles a class on one gear's element without rebuilding everything. */
+function markGear(id: number | null, cls: string, on: boolean) {
+  if (id !== null) gearEls.get(id)?.classList.toggle(cls, on);
+}
+
+function setHovered(id: number | null) {
+  if (id === hoveredId) return;
+  markGear(hoveredId, "is-hovered", false);
+  hoveredId = id;
+  markGear(hoveredId, "is-hovered", true);
+  svg.classList.toggle("over-gear", id !== null);
+}
+
+function updateButtons() {
+  if (selectedId !== null) refreshPopover();
 
   layerDisplay.textContent = `L${String(viewLayer).padStart(2, "0")}`;
   layerDownBtn.classList.toggle("disabled", viewLayer === 0);
@@ -279,7 +289,7 @@ function showPreviewAt(p: { x: number; y: number }): Candidate | null {
   }
   previewGear.setAttribute("d", gearOutline(c.teeth, c.z));
   previewGear.setAttribute("transform", `translate(${c.x} ${c.y}) rotate(${c.angle})`);
-  previewGear.style.fill = materialPaint(tier);
+  previewGear.style.fill = materialPaint(0);
   previewGear.classList.toggle("error", score < c.cost);
   previewCenter.setAttribute("cx", String(c.x));
   previewCenter.setAttribute("cy", String(c.y));
@@ -302,9 +312,103 @@ function placeAt(p: { x: number; y: number }) {
   addScore(-c.cost);
   spawnFloatingText(c.x, c.y, `-${formatScore(c.cost)}`, true);
 
-  solved = applyPlacement(pieces, solved, angles, c, nextId++, tier);
+  solved = applyPlacement(pieces, solved, angles, c, nextId++, 0);
   render();
 }
+
+// --- Gear popover ---------------------------------------------------------
+
+function swatch(el: HTMLElement, tier: number) {
+  const m = material(tier);
+  el.style.background = m.texture ? `center / cover url("${m.texture.href}")` : m.fill;
+}
+
+function openPopover(id: number) {
+  markGear(selectedId, "is-selected", false);
+  selectedId = id;
+  markGear(selectedId, "is-selected", true);
+  hidePreview();
+  popover.hidden = false;
+  refreshPopover();
+  positionPopover();
+}
+
+function closePopover() {
+  if (selectedId === null) return;
+  markGear(selectedId, "is-selected", false);
+  selectedId = null;
+  popover.hidden = true;
+}
+
+function refreshPopover() {
+  const g = selectedId !== null ? solved.byId.get(selectedId) : undefined;
+  if (!g) return closePopover();
+  const powered = solved.networks[g.network].powered;
+  swatch(popSwatch, g.tier);
+  popTitle.textContent = `${material(g.tier).name} gear`;
+  popTeeth.textContent = String(g.teeth);
+  popSpeed.textContent = powered ? `${rpm(g.ratio).toFixed(1)} rpm` : "Still";
+  popEarns.textContent = formatScore(earnPerTurn(g.teeth, g.z, g.tier));
+  const cost = upgradeCost(g.teeth, g.z, g.tier);
+  popUpgrade.hidden = cost === null;
+  popMaxed.hidden = cost !== null;
+  if (cost === null) return;
+  popNext.textContent = material(g.tier + 1).name;
+  swatch(popNextSwatch, g.tier + 1);
+  popCost.textContent = formatScore(cost);
+  popUpgrade.classList.toggle("disabled", score < cost);
+  popUpgrade.setAttribute("aria-disabled", String(score < cost));
+}
+
+/**
+ * Puts the popover next to its gear without covering it: beside it if there's
+ * room, else below or above, else wherever it fits best.
+ */
+function positionPopover() {
+  const g = selectedId !== null ? solved.byId.get(selectedId) : undefined;
+  if (!g) return;
+  const area = popover.parentElement!.getBoundingClientRect();
+  const board = svg.getBoundingClientRect();
+  const cx = board.left - area.left + cam.x + g.x * cam.zoom;
+  const cy = board.top - area.top + cam.y + g.y * cam.zoom;
+  const r = g.rOuter * cam.zoom;
+  const w = popover.offsetWidth;
+  const h = popover.offsetHeight;
+  const gap = 12;
+  const clampX = (x: number) => Math.max(gap, Math.min(area.width - w - gap, x));
+  const clampY = (y: number) => Math.max(gap, Math.min(area.height - h - gap, y));
+  const spots = [
+    { left: cx + r + gap, top: clampY(cy - h / 2) },
+    { left: cx - r - gap - w, top: clampY(cy - h / 2) },
+    { left: clampX(cx - w / 2), top: cy + r + gap },
+    { left: clampX(cx - w / 2), top: cy - r - gap - h },
+  ];
+  const fits = (p: { left: number; top: number }) =>
+    p.left >= gap && p.top >= gap && p.left + w <= area.width - gap && p.top + h <= area.height - gap;
+  // Fall back to the edge of the play area farthest from the gear.
+  const spot = spots.find(fits) ?? { left: clampX(cx - w / 2), top: cy > area.height / 2 ? gap : area.height - h - gap };
+  popover.style.left = `${spot.left}px`;
+  popover.style.top = `${spot.top}px`;
+}
+
+function upgradeSelected() {
+  const g = selectedId !== null ? solved.byId.get(selectedId) : undefined;
+  if (!g) return;
+  const cost = upgradeCost(g.teeth, g.z, g.tier);
+  if (cost === null || score < cost) return;
+  const piece = pieces.find((p) => p.id === g.id)!;
+  piece.tier = g.tier = g.tier + 1;
+  const path = gearEls.get(g.id)?.querySelector<SVGPathElement>(".gear-path");
+  if (path) paintGear(path, g.tier);
+  spawnFloatingText(g.x, g.y, material(g.tier).name);
+  addScore(-cost);
+}
+
+popUpgrade.addEventListener("click", upgradeSelected);
+popClose.addEventListener("click", closePopover);
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closePopover();
+});
 
 // --- Input ----------------------------------------------------------------
 
@@ -314,6 +418,8 @@ const pointers = new Map<number, Pointer>();
 let placingId: number | null = null;
 /** Set once a press turns into a pan or pinch, so lifting doesn't place. */
 let gestureMoved = false;
+/** Gear the current press started on: lifting without dragging opens its popover. */
+let pressedGear: number | null = null;
 let lastMouse: { x: number; y: number } | null = null;
 
 function previewPoint(ptr: Pointer) {
@@ -334,11 +440,16 @@ svg.addEventListener("pointerdown", (e) => {
   if (pointers.size === 1) {
     gestureMoved = e.pointerType === "mouse" && e.button !== 0; // right/middle drag only pans
     placingId = gestureMoved ? null : e.pointerId;
-    if (e.pointerType !== "mouse" && placingId !== null) showPreviewAt(previewPoint(pointers.get(e.pointerId)!));
+    pressedGear = gestureMoved ? null : (gearAt(solved, toWorld(s.x, s.y), viewLayer)?.id ?? null);
+    // A touch on a gear might be a tap to open it, so don't preview yet.
+    if (e.pointerType !== "mouse" && placingId !== null && pressedGear === null && selectedId === null) {
+      showPreviewAt(previewPoint(pointers.get(e.pointerId)!));
+    }
   } else if (pointers.size === 2) {
     // A second finger: pan and pinch, never place.
     gestureMoved = true;
     placingId = null;
+    pressedGear = null;
     hidePreview();
     pinch = pinchState();
   }
@@ -351,7 +462,7 @@ svg.addEventListener("pointermove", (e) => {
     // Mouse hovering with no button down.
     if (e.pointerType === "mouse") {
       lastMouse = s;
-      showPreviewAt(toWorld(s.x, s.y));
+      hoverAt(s);
     }
     return;
   }
@@ -377,8 +488,41 @@ svg.addEventListener("pointermove", (e) => {
     if (gestureMoved) panBy(dx, dy);
     return;
   }
-  if (e.pointerId === placingId) showPreviewAt(previewPoint(ptr));
+  if (e.pointerId !== placingId) return;
+  // Dragging away from a gear turns the press into placing a new one.
+  if (pressedGear !== null || selectedId !== null) {
+    if (Math.hypot(s.x - ptr.startX, s.y - ptr.startY) <= DRAG_THRESHOLD) return;
+    pressedGear = null;
+    closePopover();
+  }
+  showPreviewAt(previewPoint(ptr));
 });
+
+/** Mouse hover: highlight a gear under the pointer, or preview a placement. */
+function hoverAt(s: { x: number; y: number }) {
+  if (selectedId !== null) {
+    setHovered(null);
+    return;
+  }
+  const over = gearAt(solved, toWorld(s.x, s.y), viewLayer);
+  setHovered(over?.id ?? null);
+  if (over) hidePreview();
+  else showPreviewAt(toWorld(s.x, s.y));
+}
+
+/** A press that didn't drag: open a gear, dismiss the popover, or build. */
+function tap(ptr: Pointer) {
+  if (pressedGear !== null) {
+    if (pressedGear === selectedId) closePopover();
+    else openPopover(pressedGear);
+    return;
+  }
+  if (selectedId !== null) {
+    closePopover();
+    return;
+  }
+  if (buildPiece === "gear") placeAt(previewPoint(ptr));
+}
 
 function endPointer(e: PointerEvent, cancelled: boolean) {
   const ptr = pointers.get(e.pointerId);
@@ -387,10 +531,11 @@ function endPointer(e: PointerEvent, cancelled: boolean) {
   if (pointers.size < 2) pinch = null;
   if (e.pointerId === placingId) {
     placingId = null;
-    if (!cancelled && !gestureMoved) placeAt(previewPoint(ptr));
-    if (ptr.type === "mouse" && lastMouse) showPreviewAt(toWorld(lastMouse.x, lastMouse.y));
+    if (!cancelled && !gestureMoved) tap(ptr);
+    if (ptr.type === "mouse" && lastMouse) hoverAt(lastMouse);
     else hidePreview();
   }
+  pressedGear = null;
   if (pointers.size === 0) gestureMoved = false;
 }
 
@@ -399,6 +544,7 @@ svg.addEventListener("pointercancel", (e) => endPointer(e, true));
 svg.addEventListener("pointerleave", (e) => {
   if (e.pointerType === "mouse" && !pointers.has(e.pointerId)) {
     lastMouse = null;
+    setHovered(null);
     hidePreview();
   }
 });
@@ -409,28 +555,20 @@ svg.addEventListener(
     e.preventDefault();
     const s = screenPoint(e.clientX, e.clientY);
     zoomAt(s.x, s.y, Math.exp(-e.deltaY * 0.0015));
-    if (lastMouse) showPreviewAt(toWorld(lastMouse.x, lastMouse.y));
+    if (lastMouse) hoverAt(lastMouse);
   },
   { passive: false },
 );
 
-// --- Upgrades and layers --------------------------------------------------
+// --- Build menu and layers ------------------------------------------------
 
-function buySpeed() {
-  if (score < speedCost) return;
-  addScore(-speedCost);
-  speedLevel++;
-  rotationSpeed += SPEED_INCREMENT;
-  speedCost *= SPEED_COST_MULTIPLIER;
-  updateButtons();
-}
-
-function buyMaterial() {
-  if (tier >= MAX_TIER || score < materialCost) return;
-  addScore(-materialCost);
-  tier++;
-  materialCost *= MATERIAL_COST_MULTIPLIER;
-  updateButtons();
+function selectBuildItem(item: HTMLButtonElement) {
+  buildPiece = item.dataset.piece ?? "gear";
+  for (const b of buildItems) {
+    const on = b === item;
+    b.classList.toggle("is-selected", on);
+    b.setAttribute("aria-pressed", String(on));
+  }
 }
 
 function changeLayer(delta: number) {
@@ -443,13 +581,14 @@ function changeLayer(delta: number) {
     layerCost *= LAYER_COST_MULTIPLIER;
   }
   viewLayer = target;
+  closePopover();
+  setHovered(null);
   updateButtons();
   hidePreview();
   render();
 }
 
-speedBtn.addEventListener("click", buySpeed);
-qualityBtn.addEventListener("click", buyMaterial);
+for (const item of buildItems) item.addEventListener("click", () => selectBuildItem(item));
 layerDownBtn.addEventListener("click", () => changeLayer(-1));
 layerUpBtn.addEventListener("click", () => changeLayer(1));
 fitBtn.addEventListener("click", fitView);
@@ -473,12 +612,12 @@ function frame(now: number) {
   lastFrame = now;
   for (const g of solved.list) {
     if (!solved.networks[g.network].powered) continue;
-    const delta = rotationSpeed * g.ratio * dt;
+    const delta = BASE_SPEED * g.ratio * dt;
     angles.set(g.id, ((angles.get(g.id) ?? 0) + delta) % 360);
     let t = (turned.get(g.id) ?? 0) + Math.abs(delta);
     if (t >= 360) {
       t -= 360;
-      const points = Math.floor(g.teeth ** 1.5 * material(g.tier).earnMultiplier * (g.z + 1));
+      const points = earnPerTurn(g.teeth, g.z, g.tier);
       addScore(points);
       if (g.z === viewLayer) spawnFloatingText(g.x, g.y, `+${formatScore(points)}`);
     }

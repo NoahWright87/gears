@@ -21,7 +21,7 @@ export type Material = {
   fill: string;
   stroke: string;
   texture: MaterialTexture | null;
-  /** Multiplies the cash a gear earns per revolution. */
+  /** Multiplies the cash a gear earns per revolution. Grows by EARN_STEP per tier. */
   earnMultiplier: number;
 };
 
@@ -36,6 +36,9 @@ const TIERS: Array<[id: string, name: string]> = [
   ["aether", "Aether"],
 ];
 
+/** Each tier earns this many times the tier below. */
+export const EARN_STEP = 1.6;
+
 /** Placeholder hues run from red (0°) to violet (270°). */
 const LAST_HUE = 270;
 
@@ -47,7 +50,7 @@ export const MATERIALS: readonly Material[] = TIERS.map(([id, name], i) => {
     fill: `hsl(${hue}, 80%, 50%)`,
     stroke: `hsl(${hue}, 90%, 30%)`,
     texture: null,
-    earnMultiplier: 1 + i * 0.5,
+    earnMultiplier: EARN_STEP ** i,
   };
 });
 

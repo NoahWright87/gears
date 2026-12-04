@@ -19,7 +19,7 @@ Pages:
 - `/play/`: the game (`play/index.html`).
 - `/designer/`: the gear designer (`designer/index.html`).
 
-Every page is styled with [`@noahwright/design`](https://github.com/NoahWright87/design): its tokens, Wright Sans headings and light/dark theme. The shared header lives in `src/chrome.tsx`. Its gear logo links back to the landing page; the game and designer have no cross-links. The landing page footer links to https://noahwright.dev. Page styles live in `src/game.css` and `src/designer.css`. The game's logic lives in `src/game/`: `model.ts` (the machine as data, positions, networks), `placement.ts` (the placement helper), `geometry.ts`, `materials.ts` and `main.ts` (camera, input, rendering). The designer's logic is still inline in its HTML.
+Every page is styled with [`@noahwright/design`](https://github.com/NoahWright87/design): its tokens, Wright Sans headings and light/dark theme. The shared header lives in `src/chrome.tsx`. Its gear logo links back to the landing page; the game and designer have no cross-links. The landing page footer links to https://noahwright.dev. Page styles live in `src/game.css` and `src/designer.css`. The game's logic lives in `src/game/`: `model.ts` (the machine as data, positions, networks), `placement.ts` (the placement helper), `economy.ts` (earnings and upgrade prices), `geometry.ts`, `materials.ts` and `main.ts` (camera, input, rendering, the gear popover). The designer's logic is still inline in its HTML.
 
 ## Design
 

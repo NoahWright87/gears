@@ -196,3 +196,17 @@ export function initialPhases(s: Solved): Map<number, number> {
   }
   return angles;
 }
+
+/** The gear on layer z under point p (nearest centre wins), if any. */
+export function gearAt(s: Solved, p: { x: number; y: number }, z: number): SolvedGear | undefined {
+  let best: SolvedGear | undefined;
+  let bestD = Infinity;
+  for (const g of s.byLayer.get(z) ?? []) {
+    const d = Math.hypot(g.x - p.x, g.y - p.y);
+    if (d <= g.rOuter && d < bestD) {
+      best = g;
+      bestD = d;
+    }
+  }
+  return best;
+}

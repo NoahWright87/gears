@@ -1,6 +1,6 @@
 # Gears: Game Design
 
-Status: agreed in discussion. Phase 1 (§10) is built; the rest is not yet.
+Status: agreed in discussion. Phases 1 and 2 (§10) are built; the rest is not yet.
 
 ## What Gears is
 
@@ -277,7 +277,7 @@ Each phase leaves the game playable.
    - The placement helper and the valid-spot rules (§1), with teeth lining up.
    - Infinite canvas: pan, zoom, Fit.
    - Free-standing placement.
-2. **Interaction**
+2. **Interaction** (done; the popover's *Extend axle* and *Mount* arrive with phases 4 and 6)
    - Tap a gear to open its popover; material tiers.
    - The build menu; remove the Speed, Quality and Expand buttons.
 3. **Power**

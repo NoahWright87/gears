@@ -2,6 +2,9 @@
 
 ## WIP
 
+- Game: tap (or click) a gear to open its popover: material, teeth, speed and cash per turn, plus an Upgrade button that moves that one gear up a material tier right away. Tap elsewhere, press Esc or ×, to close it. On phones the popover sits beside, below or above the gear so it never covers it.
+- Game: the bottom bar is now a build menu (just Gear for now) instead of upgrade buttons. Speed and Material upgrades are gone; new gears start as Wood and speed is fixed until power arrives.
+- Game: each material tier earns 1.6× the one below; upgrade prices grow with the gear's size, layer and tier (`src/game/economy.ts`).
 - Game: gears can no longer be placed on top of each other. The game searches near the pointer for a spot where the new gear fits and previews a ghost of it there; if nothing fits, there's no preview.
 - Game: meshing teeth line up, and a gear that touches several others is only offered where they all agree on its speed, direction and tooth position.
 - Game: the canvas is infinite. Drag (mouse) or two-finger drag (touch) to pan, scroll or pinch to zoom, and use the new Fit button to frame the whole machine. The Expand upgrade is gone.
