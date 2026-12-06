@@ -44,6 +44,25 @@ export type CrankPiece = PieceBase & {
 /** Pieces in placement order; a piece's parent always comes before it. */
 export type Piece = GearPiece | CrankPiece;
 
+/**
+ * How many layers a piece takes up, from its own layer upward (§3). A gear
+ * takes one. A crank's handle sticks up into the layer above, so nothing can
+ * be built over it there.
+ */
+export function pieceHeight(p: { type: Piece["type"] }): number {
+  return p.type === "crank" ? 2 : 1;
+}
+
+/**
+ * The highest layer you can view: the highest one something is built on. A
+ * tall piece blocks the layers above it but doesn't open them up.
+ */
+export function topLayer(pieces: readonly Piece[]): number {
+  let top = 0;
+  for (const p of pieces) top = Math.max(top, p.z);
+  return top;
+}
+
 export type SolvedGear = Piece &
   GearDims & {
     x: number;

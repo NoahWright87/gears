@@ -5,7 +5,17 @@
  * on where its teeth sit. The player is only ever shown valid spots.
  */
 import { FREE_TEETH, MAX_TEETH, MIN_TEETH, gearCost, gearDims, type GearDims } from "./geometry";
-import { contact, phaseFrom, propagatePhases, solve, type Attach, type Piece, type Solved, type SolvedGear } from "./model";
+import {
+  contact,
+  phaseFrom,
+  pieceHeight,
+  propagatePhases,
+  solve,
+  type Attach,
+  type Piece,
+  type Solved,
+  type SolvedGear,
+} from "./model";
 
 export type Candidate = GearDims & {
   x: number;
@@ -33,23 +43,33 @@ const PHASE_TOLERANCE = 0.25;
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 
 /**
- * Checks one spot. Returns the candidate if a gear of `teeth` teeth can go at
- * (x, y) on layer z, attached as `attach`; otherwise null.
+ * Checks one spot. Returns the candidate if a piece whose gear has `teeth`
+ * teeth can go at (x, y) on layer z, attached as `attach`; otherwise null.
+ * A piece `height` layers tall also needs the layers above clear.
  */
 export function evaluateSpot(
   s: Solved,
   angles: ReadonlyMap<number, number>,
-  spot: Point & { teeth: number; z: number },
+  spot: Point & { teeth: number; z: number; height?: number },
   attach: Attach,
 ): Candidate | null {
   const dims = gearDims(spot.teeth, spot.z);
   const me = { ...spot, ...dims };
+  const myTop = spot.z + (spot.height ?? 1) - 1;
 
   const contacts: SolvedGear[] = [];
-  for (const g of s.byLayer.get(spot.z) ?? []) {
-    const c = contact(me, g);
-    if (c === "collide") return null;
-    if (c === "mesh") contacts.push(g);
+  for (const g of s.list) {
+    const top = g.z + pieceHeight(g) - 1;
+    if (top < spot.z || g.z > myTop) continue; // no layer in common
+    if (g.z === spot.z) {
+      // Same base layer: gears mesh or collide.
+      const c = contact(me, g);
+      if (c === "collide") return null;
+      if (c === "mesh") contacts.push(g);
+    } else if (Math.hypot(g.x - spot.x, g.y - spot.y) < g.rOuter + dims.rOuter) {
+      // One of them reaches up into the other's layer and is in the way.
+      return null;
+    }
   }
 
   let parent: SolvedGear | undefined;
@@ -123,7 +143,36 @@ export type PlacementOptions = {
    * crank). Fixed-size pieces never stack on an axle.
    */
   teeth?: number;
+  /** Layers the piece takes up (see pieceHeight). */
+  height?: number;
+  /**
+   * Extend this gear's axle: only offer a gear stacked on it, one layer up,
+   * sized by how far the pointer is from the axle.
+   */
+  axleOf?: number;
 };
+
+/** Teeth for a gear stacked on an axle, from the pointer's distance to it. */
+function stackTeeth(distance: number, z: number) {
+  const { module } = gearDims(MIN_TEETH, z);
+  return clampTeeth(Math.ceil((2 * (distance - module)) / module));
+}
+
+/** The biggest gear up to n0 teeth that fits on `parent`'s axle, or null. */
+function stackOn(s: Solved, angles: ReadonlyMap<number, number>, parent: SolvedGear, n0: number) {
+  const z = parent.z + 1;
+  for (let n = n0; n >= MIN_TEETH; n--) {
+    const c = evaluateSpot(s, angles, { x: parent.x, y: parent.y, teeth: n, z }, { kind: "axle", parent: parent.id });
+    if (c) return c;
+  }
+  return null;
+}
+
+/** Whether a gear could be stacked on this gear's axle at all. */
+export function canExtendAxle(s: Solved, angles: ReadonlyMap<number, number>, id: number): boolean {
+  const g = s.byId.get(id);
+  return !!g && g.type === "gear" && !s.axleParents.has(id) && stackOn(s, angles, g, MIN_TEETH) !== null;
+}
 
 /**
  * The best spot for a new gear on layer z near point p, or null.
@@ -142,7 +191,15 @@ export function findPlacement(
   opts: PlacementOptions = {},
 ): Candidate | null {
   const fixed = opts.teeth;
+  const height = opts.height ?? 1;
   const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  // 0. Extending a particular axle: nothing else is on offer.
+  if (opts.axleOf !== undefined) {
+    const g = s.byId.get(opts.axleOf);
+    if (!g || g.type !== "gear" || g.z !== z - 1 || s.axleParents.has(g.id)) return null;
+    return stackOn(s, angles, g, stackTeeth(dist(g, p), z));
+  }
 
   // 1. Stack on an axle.
   if (z > 0 && fixed === undefined) {
@@ -150,12 +207,8 @@ export function findPlacement(
       .filter((g) => g.type === "gear" && !s.axleParents.has(g.id) && dist(g, p) <= g.rOuter)
       .sort((a, b) => dist(a, p) - dist(b, p));
     for (const g of below) {
-      const { module } = gearDims(MIN_TEETH, z);
-      const n0 = clampTeeth(Math.ceil((2 * (dist(g, p) - module)) / module));
-      for (let n = n0; n >= MIN_TEETH; n--) {
-        const c = evaluateSpot(s, angles, { x: g.x, y: g.y, teeth: n, z }, { kind: "axle", parent: g.id });
-        if (c) return c;
-      }
+      const c = stackOn(s, angles, g, stackTeeth(dist(g, p), z));
+      if (c) return c;
     }
   }
 
@@ -182,7 +235,7 @@ export function findPlacement(
         const y = g.y + reach * Math.sin(a);
         const score = Math.hypot(x - p.x, y - p.y);
         if (score >= bestScore) continue;
-        const c = evaluateSpot(s, angles, { x, y, teeth: n, z }, { kind: "mesh", parent: g.id, angle: a });
+        const c = evaluateSpot(s, angles, { x, y, teeth: n, z, height }, { kind: "mesh", parent: g.id, angle: a });
         if (c) {
           best = c;
           bestScore = score;
@@ -195,7 +248,7 @@ export function findPlacement(
   // 3. Stand alone.
   const [freeHi, freeLo] = fixed === undefined ? [FREE_TEETH, MIN_TEETH] : [fixed, fixed];
   for (let n = freeHi; n >= freeLo; n--) {
-    const c = evaluateSpot(s, angles, { x: p.x, y: p.y, teeth: n, z }, { kind: "free", x: p.x, y: p.y });
+    const c = evaluateSpot(s, angles, { x: p.x, y: p.y, teeth: n, z, height }, { kind: "free", x: p.x, y: p.y });
     if (c) return c;
   }
 

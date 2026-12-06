@@ -59,12 +59,50 @@ body.gears-game {
   overflow: hidden;
 }
 
-/* Layers */
-.layer-0 { filter: brightness(1); }
-.layer-1 { filter: drop-shadow(0 4px 2px rgba(0, 0, 0, 0.3)); }
-.layer-2 { filter: drop-shadow(0 8px 4px rgba(0, 0, 0, 0.4)); }
-.layer-below { filter: brightness(0.5); pointer-events: none; }
-.layer-above { opacity: 0.25; pointer-events: none; }
+/* Layers (§3 of the design doc). Only the layer in focus is interactive.
+   Below it: darker and softer the deeper they go. Above it: see-through. */
+.layer-group:not(.is-focus) { pointer-events: none; }
+.layer-group.is-raised { filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.35)); }
+.layer-group.below-1 { filter: brightness(0.62) blur(0.6px); }
+.layer-group.below-2 { filter: brightness(0.45) blur(1.2px); }
+.layer-group.below-3 { filter: brightness(0.32) blur(1.8px); }
+.layer-group.above-1 { opacity: 0.28; }
+.layer-group.above-2 { opacity: 0.12; }
+
+/* Banner for a building mode such as Extend axle. */
+.mode-hint {
+  position: absolute;
+  z-index: 2;
+  top: var(--spacing-md);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--spacing-md) - 4rem);
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  padding: var(--spacing-sm) var(--spacing-md);
+  border-radius: 0.75rem;
+  background: var(--hud);
+  color: var(--hud-ink);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  font-size: var(--text-sm, 0.875rem);
+}
+.mode-hint[hidden] { display: none; }
+.mode-hint__cancel {
+  flex: none;
+  padding: 0.35rem 0.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--hud-raised);
+  color: var(--hud-ink);
+  font-family: var(--font-family-heading);
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.mode-hint__cancel:hover { background: color-mix(in srgb, var(--hud-raised) 80%, var(--hud-ink)); }
+.mode-hint__cancel:focus-visible { outline: 3px solid var(--warning, #eab308); outline-offset: 2px; }
 
 .gear-path {
   stroke-width: 2;

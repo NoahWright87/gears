@@ -1,6 +1,6 @@
 # Gears: Game Design
 
-Status: agreed in discussion. Phases 1–3 (§10) are built; the rest is not yet.
+Status: agreed in discussion. Phases 1–4 (§10) are built; the rest is not yet.
 
 ## What Gears is
 
@@ -277,13 +277,13 @@ Each phase leaves the game playable.
    - The placement helper and the valid-spot rules (§1), with teeth lining up.
    - Infinite canvas: pan, zoom, Fit.
    - Free-standing placement.
-2. **Interaction** (done; the popover's *Extend axle* and *Mount* arrive with phases 4 and 6)
+2. **Interaction** (done; the popover's *Mount* arrives with phase 6)
    - Tap a gear to open its popover; material tiers.
    - The build menu; remove the Speed, Quality and Expand buttons.
 3. **Power** (done; with only cranks, a charged network runs at 1×. Supply ÷ demand above 1× arrives with the windmill)
    - The crank box with its battery, networks, speed from supply ÷ demand.
    - The separate on-screen speed curve; coasting to a stop.
-4. **Depth**
+4. **Depth** (done; the crank is the first tall piece: its handle blocks the layer above)
    - Extend axle; layer focus with blur and parallax.
    - Pieces with a height range, blocking layers they occupy.
 5. **Progression**

@@ -2,6 +2,9 @@
 
 ## WIP
 
+- Game: layers are reached by building, not bought. Tap a gear and choose **Extend axle**: the view moves up a layer and you size a new gear on that axle by moving out from it, then tap to place. Esc or Cancel backs out. The layer buttons go as high as you've built.
+- Game: depth. Layers below the one in focus are darker, softer and slightly smaller, and move less when you pan (parallax). Layers above are see-through. The focused layer, when raised, casts a shadow.
+- Game: pieces can be taller than one layer. A crank's handle takes up the layer above it, so nothing is built over it there.
 - Game: power. The machine now starts as a hand crank turning one gear. Tap the crank to charge its battery (the amber ring); while it has charge, its network turns at full speed and earns. Every gear draws power, so bigger machines drain the battery faster. When it runs flat, the gears coast to a stop and the crank pulses until you tap it again.
 - Game: tap a crank to open its popover: battery, energy per tap, the network's draw and how long the charge will last, plus upgrades for a stronger crank and a bigger battery.
 - Game: the build menu has a Crank. Each extra crank costs more; place one next to a separate machine to power it. Gears with no crank in their network stay still.

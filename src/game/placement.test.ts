@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { START_TEETH, gearDims } from "./geometry";
-import { contact, initialPhases, phaseFrom, solve, type Piece, type Solved } from "./model";
-import { applyPlacement, findPlacement } from "./placement";
+import { contact, initialPhases, phaseFrom, solve, topLayer, type Piece, type Solved } from "./model";
+import { applyPlacement, canExtendAxle, findPlacement } from "./placement";
 import { CRANK_TEETH } from "./power";
 
 function startMachine() {
@@ -177,5 +177,84 @@ describe("machines built from random clicks", () => {
 describe("gearDims", () => {
   it("uses bigger teeth on higher layers", () => {
     expect(gearDims(12, 1).rPitch).toBeGreaterThan(gearDims(12, 0).rPitch);
+  });
+});
+
+describe("extending an axle", () => {
+  it("only offers a gear on that axle, one layer up, sized by pointer distance", () => {
+    const { solved, angles } = startMachine();
+    const near = findPlacement(solved, angles, { x: 30, y: 0 }, 1, { axleOf: 0 })!;
+    const far = findPlacement(solved, angles, { x: 400, y: 300 }, 1, { axleOf: 0 })!;
+    for (const c of [near, far]) {
+      expect(c.attach).toEqual({ kind: "axle", parent: 0 });
+      expect([c.x, c.y, c.z]).toEqual([0, 0, 1]);
+    }
+    expect(far.teeth).toBeGreaterThan(near.teeth);
+  });
+
+  it("is not offered once the axle carries a gear", () => {
+    const m = startMachine();
+    expect(canExtendAxle(m.solved, m.angles, 0)).toBe(true);
+    const c = findPlacement(m.solved, m.angles, { x: 30, y: 0 }, 1, { axleOf: 0 })!;
+    m.solved = applyPlacement(m.pieces, m.solved, m.angles, c, 1, 0);
+    expect(canExtendAxle(m.solved, m.angles, 0)).toBe(false);
+    expect(findPlacement(m.solved, m.angles, { x: 30, y: 0 }, 1, { axleOf: 0 })).toBeNull();
+  });
+
+  it("opens the next layer", () => {
+    const m = startMachine();
+    expect(topLayer(m.pieces)).toBe(0);
+    const c = findPlacement(m.solved, m.angles, { x: 30, y: 0 }, 1, { axleOf: 0 })!;
+    applyPlacement(m.pieces, m.solved, m.angles, c, 1, 0);
+    expect(topLayer(m.pieces)).toBe(1);
+  });
+
+  it("turns the stacked gear with the one below", () => {
+    const m = startMachine();
+    const c = findPlacement(m.solved, m.angles, { x: 30, y: 0 }, 1, { axleOf: 0 })!;
+    const after = applyPlacement(m.pieces, m.solved, m.angles, c, 1, 0);
+    expect(after.byId.get(1)!.ratio).toBe(after.byId.get(0)!.ratio);
+    expect(after.byId.get(1)!.network).toBe(after.byId.get(0)!.network);
+  });
+});
+
+describe("tall pieces", () => {
+  const crankAt = (id: number, x: number): Piece => ({
+    id,
+    type: "crank",
+    teeth: CRANK_TEETH,
+    z: 0,
+    tier: 0,
+    attach: { kind: "free", x, y: 0 },
+    tapLevel: 0,
+    batteryLevel: 0,
+  });
+
+  it("block the layer above: no gear is offered over a crank's handle", () => {
+    const pieces: Piece[] = [crankAt(0, 0)];
+    const s = solve(pieces);
+    const angles = initialPhases(s);
+    const crank = s.byId.get(0)!;
+    for (const p of [{ x: 0, y: 0 }, { x: 15, y: -10 }, { x: -30, y: 20 }]) {
+      const c = findPlacement(s, angles, p, 1);
+      if (c) expect(Math.hypot(c.x, c.y)).toBeGreaterThanOrEqual(crank.rOuter + c.rOuter);
+    }
+    expect(topLayer(pieces)).toBe(0); // blocking a layer doesn't open it
+  });
+
+  it("can't be placed under a gear on the layer above", () => {
+    // A free-standing gear on layer 1, then a crank wanted right under it.
+    const pieces: Piece[] = [{ id: 0, type: "gear", teeth: 16, z: 1, tier: 0, attach: { kind: "free", x: 0, y: 0 } }];
+    const s = solve(pieces);
+    const c = findPlacement(s, initialPhases(s), { x: 0, y: 0 }, 0, { teeth: CRANK_TEETH, height: 2 });
+    const upper = s.byId.get(0)!;
+    if (c) expect(Math.hypot(c.x, c.y)).toBeGreaterThanOrEqual(upper.rOuter + c.rOuter);
+  });
+
+  it("still mesh normally on their own layer", () => {
+    const pieces: Piece[] = [crankAt(0, 0)];
+    const s = solve(pieces);
+    const c = findPlacement(s, initialPhases(s), { x: 90, y: 0 }, 0)!;
+    expect(c.attach.kind).toBe("mesh");
   });
 });

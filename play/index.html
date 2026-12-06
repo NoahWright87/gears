@@ -37,6 +37,10 @@
             <p id="popMaxed" class="gear-popover__note" hidden>Fully upgraded. Nothing left to buy.</p>
             <div id="popActions" class="gear-popover__actions"></div>
         </div>
+        <div id="modeHint" class="mode-hint" role="status" hidden>
+            <span id="modeHintText"></span>
+            <button type="button" id="modeHintCancel" class="mode-hint__cancel">Cancel</button>
+        </div>
         <button type="button" id="fitBtn" class="fit-btn" aria-label="Fit machine to screen" title="Fit to screen">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/></svg>
         </button>
@@ -57,13 +61,12 @@
         </div>
 
         <div class="hud__layers">
-            <button type="button" id="layerDownBtn" class="hud-btn hud-btn--layer" aria-label="Previous layer">
+            <button type="button" id="layerDownBtn" class="hud-btn hud-btn--layer" aria-label="Previous layer" data-tip="Down a layer">
                 <span class="hud-btn__arrow">↓</span>
             </button>
             <span id="layerDisplay" class="hud__layer">L00</span>
-            <button type="button" id="layerUpBtn" class="hud-btn hud-btn--layer" aria-label="Next layer">
+            <button type="button" id="layerUpBtn" class="hud-btn hud-btn--layer" aria-label="Next layer" data-tip="Up a layer">
                 <span class="hud-btn__arrow">↑</span>
-                <span id="layerTooltipCost" class="hud-btn__cost">5,000</span>
             </button>
         </div>
 

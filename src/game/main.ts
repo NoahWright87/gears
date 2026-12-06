@@ -5,10 +5,20 @@
  */
 import "../game-chrome";
 import { BASE_SPEED, earnPerTurn, rpm, upgradeCost } from "./economy";
-import { START_TEETH, gearOutline } from "./geometry";
+import { MIN_TEETH, START_TEETH, gearCost, gearOutline } from "./geometry";
 import { MATERIALS, material } from "./materials";
-import { gearAt, initialPhases, solve, type CrankPiece, type Piece, type Solved, type SolvedGear } from "./model";
-import { applyPlacement, findPlacement, type Candidate } from "./placement";
+import {
+  gearAt,
+  initialPhases,
+  pieceHeight,
+  solve,
+  topLayer,
+  type CrankPiece,
+  type Piece,
+  type Solved,
+  type SolvedGear,
+} from "./model";
+import { applyPlacement, canExtendAxle, findPlacement, type Candidate } from "./placement";
 import {
   CRANK_TEETH,
   carrySpeeds,
@@ -27,8 +37,10 @@ import {
 
 const STARTING_SCORE = 500;
 
-const INITIAL_LAYER_COST = 5000;
-const LAYER_COST_MULTIPLIER = 4;
+/** How much smaller each layer below the focus looks (and larger above), for depth and parallax. */
+const LAYER_DEPTH = 0.08;
+/** Layers drawn above the focus; higher ones are hidden so they don't cloud the view. */
+const LAYERS_SHOWN_ABOVE = 2;
 
 const MIN_ZOOM = 0.05;
 const MAX_ZOOM = 4;
@@ -57,7 +69,9 @@ const scoreEl = byId("canvasScore");
 const layerDisplay = byId("layerDisplay");
 const layerUpBtn = byId("layerUpBtn");
 const layerDownBtn = byId("layerDownBtn");
-const layerCostEl = byId("layerTooltipCost");
+const modeHint = byId("modeHint");
+const modeHintText = byId("modeHintText");
+const modeHintCancel = byId("modeHintCancel");
 const fitBtn = byId("fitBtn");
 const buildItems = [...document.querySelectorAll<HTMLButtonElement>(".build-item")];
 const popover = byId("gearPopover");
@@ -95,9 +109,10 @@ let buildPiece: Piece["type"] = "gear";
 let selectedId: number | null = null;
 /** Gear under the mouse. */
 let hoveredId: number | null = null;
+/** The layer in focus: the only one you can tap or build on. */
 let viewLayer = 0;
-let maxLayer = 0;
-let layerCost = INITIAL_LAYER_COST;
+/** Gear whose axle is being extended (§3), or null when building normally. */
+let extendFrom: number | null = null;
 
 /** Screen-space camera: screen = world * zoom + (x, y). */
 const cam = { x: 0, y: 0, zoom: 1 };
@@ -166,6 +181,7 @@ function setSolved(next: Solved) {
 function applyCamera() {
   closePopover();
   cameraGroup.setAttribute("transform", `translate(${cam.x.toFixed(2)} ${cam.y.toFixed(2)}) scale(${cam.zoom})`);
+  updateParallax();
   // Keep the dot grid in world space; thin it out when zoomed far out.
   let spacing = GRID * cam.zoom;
   while (spacing < 12) spacing *= 2;
@@ -262,13 +278,12 @@ function render() {
   gearEls.clear();
   spinEls.clear();
   batteryEls.clear();
-  const visible = solved.list.filter((g) => g.z <= viewLayer + 1).sort((a, b) => a.z - b.z);
+  layerGroups.clear();
+  const visible = solved.list.filter((g) => g.z <= viewLayer + LAYERS_SHOWN_ABOVE).sort((a, b) => a.z - b.z);
   for (const g of visible) {
     const group = svgEl("g", { transform: `translate(${g.x.toFixed(2)} ${g.y.toFixed(2)})` });
-    let cls = `gear-group layer-${Math.min(g.z, 3)}`;
+    let cls = "gear-group";
     if (g.type === "crank") cls += " crank";
-    if (g.z < viewLayer) cls += " layer-below";
-    else if (g.z > viewLayer) cls += " layer-above";
     if (g.id === selectedId) cls += " is-selected";
     if (g.id === hoveredId) cls += " is-hovered";
     group.setAttribute("class", cls);
@@ -297,11 +312,48 @@ function render() {
       spins.push(handle);
     }
 
-    gearContainer.appendChild(group);
+    layerGroup(g.z).appendChild(group);
     gearEls.set(g.id, group);
     spinEls.set(g.id, spins);
   }
+  updateParallax();
   updateBatteries();
+}
+
+/** One group per layer, so each layer can be dimmed, blurred and shifted as a whole. */
+const layerGroups = new Map<number, SVGGElement>();
+
+function layerGroup(z: number) {
+  let el = layerGroups.get(z);
+  if (!el) {
+    const d = viewLayer - z;
+    const cls =
+      d === 0 ? `layer-group is-focus${z > 0 ? " is-raised" : ""}` : d > 0 ? `layer-group is-below below-${Math.min(d, 3)}` : `layer-group is-above above-${Math.min(-d, 2)}`;
+    el = svgEl("g", { class: cls, "data-z": z });
+    layerGroups.set(z, el);
+    // Layers are created in ascending order, so later (higher) ones draw on top.
+    gearContainer.appendChild(el);
+  }
+  return el;
+}
+
+/**
+ * Lower layers look smaller and drift toward the middle of the screen, higher
+ * ones larger and away from it. Panning then moves lower layers less than the
+ * focus: parallax, which is most of what makes the machine feel deep.
+ */
+function updateParallax() {
+  if (!layerGroups.size) return;
+  const c = toWorld(svg.clientWidth / 2, svg.clientHeight / 2);
+  for (const [z, el] of layerGroups) {
+    const d = viewLayer - z;
+    if (d === 0) {
+      el.removeAttribute("transform");
+      continue;
+    }
+    const k = d > 0 ? 1 / (1 + LAYER_DEPTH * d) : 1 + LAYER_DEPTH * -d;
+    el.setAttribute("transform", `translate(${c.x.toFixed(2)} ${c.y.toFixed(2)}) scale(${k.toFixed(4)}) translate(${(-c.x).toFixed(2)} ${(-c.y).toFixed(2)})`);
+  }
 }
 
 /** Redraws crank gauges whose charge has visibly changed. */
@@ -347,18 +399,9 @@ function updateButtons() {
 
   layerDisplay.textContent = `L${String(viewLayer).padStart(2, "0")}`;
   layerDownBtn.classList.toggle("disabled", viewLayer === 0);
-  const arrow = layerUpBtn.querySelector(".hud-btn__arrow")!;
-  if (viewLayer < maxLayer) {
-    arrow.textContent = "↑";
-    layerUpBtn.setAttribute("aria-label", "Next layer");
-    layerCostEl.textContent = "";
-    layerUpBtn.classList.remove("disabled");
-  } else {
-    arrow.textContent = "+";
-    layerUpBtn.setAttribute("aria-label", `Buy layer ${maxLayer + 1}`);
-    layerCostEl.textContent = formatScore(layerCost);
-    layerUpBtn.classList.toggle("disabled", score < layerCost);
-  }
+  const atTop = viewLayer >= topLayer(pieces);
+  layerUpBtn.classList.toggle("disabled", atTop);
+  layerUpBtn.dataset.tip = atTop ? "Extend an axle to build higher" : "Up a layer";
 }
 
 // --- Placement ------------------------------------------------------------
@@ -370,8 +413,9 @@ function hidePreview() {
 /** Shows where a gear would go for this world point; returns the candidate or null. */
 /** The spot the selected build piece would go for world point p, with its price. */
 function candidateAt(p: { x: number; y: number }): Candidate | null {
+  if (extendFrom !== null) return findPlacement(solved, angles, p, viewLayer, { axleOf: extendFrom });
   if (buildPiece === "crank") {
-    const c = findPlacement(solved, angles, p, viewLayer, { teeth: CRANK_TEETH });
+    const c = findPlacement(solved, angles, p, viewLayer, { teeth: CRANK_TEETH, height: pieceHeight({ type: "crank" }) });
     return c && { ...c, cost: crankCost(cranksBuilt()) };
   }
   return findPlacement(solved, angles, p, viewLayer);
@@ -385,7 +429,7 @@ function showPreviewAt(p: { x: number; y: number }): Candidate | null {
   }
   previewGear.setAttribute("d", gearOutline(c.teeth, c.z));
   previewGear.setAttribute("transform", `translate(${c.x} ${c.y}) rotate(${c.angle})`);
-  previewGear.style.fill = buildPiece === "crank" ? "var(--crank-fill)" : materialPaint(0);
+  previewGear.style.fill = placingType() === "crank" ? "var(--crank-fill)" : materialPaint(0);
   previewGear.classList.toggle("error", score < c.cost);
   previewCenter.setAttribute("cx", String(c.x));
   previewCenter.setAttribute("cy", String(c.y));
@@ -398,6 +442,9 @@ function showPreviewAt(p: { x: number; y: number }): Candidate | null {
   return c;
 }
 
+/** What a tap on empty space builds right now. */
+const placingType = (): Piece["type"] => (extendFrom !== null ? "gear" : buildPiece);
+
 function placeAt(p: { x: number; y: number }) {
   const c = candidateAt(p);
   if (!c) return;
@@ -409,8 +456,10 @@ function placeAt(p: { x: number; y: number }) {
   spawnFloatingText(c.x, c.y, `-${formatScore(c.cost)}`, true);
 
   const id = nextId++;
-  setSolved(applyPlacement(pieces, solved, angles, c, id, 0, buildPiece));
-  if (buildPiece === "crank") {
+  const type = placingType();
+  setSolved(applyPlacement(pieces, solved, angles, c, id, 0, type));
+  if (extendFrom !== null) endExtend();
+  if (type === "crank") {
     // Cranks are occasional; go back to building gears.
     energy.set(id, 0);
     selectBuildItem(buildItems.find((b) => b.dataset.piece === "gear")!);
@@ -437,6 +486,8 @@ type Action = {
   label: () => string | null;
   swatch?: () => number;
   cost: () => number | null;
+  /** Shown before the price, e.g. "from " when the final price depends on size. */
+  costPrefix?: string;
   run: () => void;
 };
 type PopoverSpec = { title: () => string; swatch: () => number | "crank"; stats: Stat[]; actions: Action[] };
@@ -461,6 +512,12 @@ function gearPopover(g: SolvedGear): PopoverSpec {
         swatch: () => live().tier + 1,
         cost: () => upgradeCost(g.teeth, g.z, live().tier),
         run: () => upgradeGear(g.id),
+      },
+      {
+        label: () => (canExtendAxle(solved, angles, g.id) ? "Extend axle ↑" : null),
+        cost: () => gearCost(MIN_TEETH, g.z + 1),
+        costPrefix: "from ",
+        run: () => startExtend(g.id),
       },
     ],
   };
@@ -592,7 +649,7 @@ function refreshPopover() {
     anyLeft = true;
     text.textContent = label;
     if (swatchEl && a.swatch) swatch(swatchEl, a.swatch());
-    costEl.textContent = formatScore(cost!);
+    costEl.textContent = (a.costPrefix ?? "") + formatScore(cost!);
     const short = score < cost!;
     btn.classList.toggle("disabled", short);
     btn.setAttribute("aria-disabled", String(short));
@@ -658,6 +715,30 @@ function upgradeCrank(id: number, kind: "tap" | "battery") {
   updateBatteries();
 }
 
+/**
+ * Extend axle: focus the layer above the gear and let the pointer size a gear
+ * on its axle. The next tap on the board places it; Esc or × cancels.
+ */
+function startExtend(id: number) {
+  const g = solved.byId.get(id);
+  if (!g) return;
+  closePopover();
+  extendFrom = id;
+  setViewLayer(g.z + 1);
+  modeHintText.textContent = "Extend axle: move out from the axle to size the gear, then tap to place.";
+  modeHint.hidden = false;
+  showPreviewAt({ x: g.x + g.rOuter * 0.6, y: g.y });
+}
+
+function endExtend() {
+  if (extendFrom === null) return;
+  extendFrom = null;
+  modeHint.hidden = true;
+  hidePreview();
+}
+
+modeHintCancel.addEventListener("click", endExtend);
+
 /** A tap on a crank: charge its battery. */
 function crankTap(id: number) {
   const crank = crankPiece(id);
@@ -675,7 +756,10 @@ function crankTap(id: number) {
 
 popClose.addEventListener("click", closePopover);
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closePopover();
+  if (e.key === "Escape") {
+    closePopover();
+    endExtend();
+  }
 });
 
 // --- Input ----------------------------------------------------------------
@@ -708,7 +792,7 @@ svg.addEventListener("pointerdown", (e) => {
   if (pointers.size === 1) {
     gestureMoved = e.pointerType === "mouse" && e.button !== 0; // right/middle drag only pans
     placingId = gestureMoved ? null : e.pointerId;
-    pressedGear = gestureMoved ? null : (gearAt(solved, toWorld(s.x, s.y), viewLayer)?.id ?? null);
+    pressedGear = gestureMoved || extendFrom !== null ? null : (gearAt(solved, toWorld(s.x, s.y), viewLayer)?.id ?? null);
     // A touch on a gear might be a tap to open it, so don't preview yet.
     if (e.pointerType !== "mouse" && placingId !== null && pressedGear === null && selectedId === null) {
       showPreviewAt(previewPoint(pointers.get(e.pointerId)!));
@@ -772,7 +856,7 @@ function hoverAt(s: { x: number; y: number }) {
     setHovered(null);
     return;
   }
-  const over = gearAt(solved, toWorld(s.x, s.y), viewLayer);
+  const over = extendFrom === null ? gearAt(solved, toWorld(s.x, s.y), viewLayer) : undefined;
   setHovered(over?.id ?? null);
   if (over) hidePreview();
   else showPreviewAt(toWorld(s.x, s.y));
@@ -780,6 +864,10 @@ function hoverAt(s: { x: number; y: number }) {
 
 /** A press that didn't drag: open a gear, dismiss the popover, or build. */
 function tap(ptr: Pointer) {
+  if (extendFrom !== null) {
+    placeAt(previewPoint(ptr));
+    return;
+  }
   if (pressedGear !== null) {
     if (solved.byId.get(pressedGear)?.type === "crank") {
       // Tapping a crank winds it; its popover stays open while you do.
@@ -837,6 +925,7 @@ svg.addEventListener(
 // --- Build menu and layers ------------------------------------------------
 
 function selectBuildItem(item: HTMLButtonElement) {
+  endExtend();
   buildPiece = item.dataset.piece === "crank" ? "crank" : "gear";
   for (const b of buildItems) {
     const on = b === item;
@@ -845,16 +934,17 @@ function selectBuildItem(item: HTMLButtonElement) {
   }
 }
 
+/** Layers are places you look at, not things you buy: you can go as high as you've built. */
 function changeLayer(delta: number) {
   const target = viewLayer + delta;
-  if (target < 0) return;
-  if (target > maxLayer) {
-    if (score < layerCost) return;
-    addScore(-layerCost);
-    maxLayer++;
-    layerCost *= LAYER_COST_MULTIPLIER;
-  }
+  if (target < 0 || target > topLayer(pieces)) return;
+  endExtend();
+  setViewLayer(target);
+}
+
+function setViewLayer(target: number) {
   viewLayer = target;
+  effectContainer.replaceChildren();
   closePopover();
   setHovered(null);
   updateButtons();
