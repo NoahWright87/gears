@@ -41,16 +41,26 @@ export type CrankPiece = PieceBase & {
   batteryLevel: number;
 };
 
+/**
+ * A windmill (§6): a tower three layers tall with a built-in gear at its base.
+ * It gives a steady flow of power, with no tapping.
+ */
+export type WindmillPiece = PieceBase & { type: "windmill" };
+
 /** Pieces in placement order; a piece's parent always comes before it. */
-export type Piece = GearPiece | CrankPiece;
+export type Piece = GearPiece | CrankPiece | WindmillPiece;
+
+/** Pieces that make power rather than cash. */
+export const isGenerator = (p: { type: Piece["type"] }) => p.type !== "gear";
 
 /**
  * How many layers a piece takes up, from its own layer upward (§3). A gear
  * takes one. A crank's handle sticks up into the layer above, so nothing can
- * be built over it there.
+ * be built over it there. A windmill's tower and sails take two layers above
+ * its base.
  */
 export function pieceHeight(p: { type: Piece["type"] }): number {
-  return p.type === "crank" ? 2 : 1;
+  return p.type === "windmill" ? 3 : p.type === "crank" ? 2 : 1;
 }
 
 /**
@@ -80,7 +90,7 @@ export type Network = {
   anchor: number;
   /** True when the network has at least one generator. */
   powered: boolean;
-  /** Generators (cranks) in the network. */
+  /** Generators (cranks and windmills) in the network. */
   generators: number[];
   members: number[];
 };
@@ -160,7 +170,6 @@ export function solve(pieces: readonly Piece[]): Solved {
   // Networks: connected groups. Speeds follow from the anchor: shared axles
   // turn together, meshing gears turn the other way at the tooth ratio.
   const networks: Network[] = [];
-  const isGenerator = (g: SolvedGear) => g.type === "crank";
   const ordered = [...list].sort((a, b) => Number(isGenerator(b)) - Number(isGenerator(a)));
   for (const start of ordered) {
     if (start.network !== -1) continue;

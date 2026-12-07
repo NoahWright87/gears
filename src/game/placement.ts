@@ -259,7 +259,7 @@ export function findPlacement(
 
 /**
  * Adds candidate `c` to the machine as piece `id` (a gear of material `tier`,
- * or a crank), returning the new solved state. `angles` is updated: the new
+ * a crank or a windmill), returning the new solved state. `angles` is updated: the new
  * piece gets its starting rotation, and any other network it just joined
  * turns to line its teeth up.
  */
@@ -273,7 +273,13 @@ export function applyPlacement(
   type: Piece["type"] = "gear",
 ): Solved {
   const base = { id, teeth: c.teeth, z: c.z, attach: c.attach };
-  pieces.push(type === "crank" ? { ...base, type, tier: 0, tapLevel: 0, batteryLevel: 0 } : { ...base, type, tier });
+  pieces.push(
+    type === "crank"
+      ? { ...base, type, tier: 0, tapLevel: 0, batteryLevel: 0 }
+      : type === "windmill"
+        ? { ...base, type, tier: 0 }
+        : { ...base, type, tier },
+  );
   const after = solve(pieces);
   angles.set(id, c.angle);
   const refNet = c.refId !== undefined ? before.byId.get(c.refId)?.network : undefined;

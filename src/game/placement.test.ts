@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { START_TEETH, gearDims } from "./geometry";
-import { contact, initialPhases, phaseFrom, solve, topLayer, type Piece, type Solved } from "./model";
+import { contact, initialPhases, phaseFrom, pieceHeight, solve, topLayer, type Piece, type Solved } from "./model";
 import { applyPlacement, canExtendAxle, findPlacement } from "./placement";
-import { CRANK_TEETH } from "./power";
+import { CRANK_TEETH, WINDMILL_TEETH } from "./power";
 
 function startMachine() {
   const pieces: Piece[] = [
@@ -256,5 +256,29 @@ describe("tall pieces", () => {
     const s = solve(pieces);
     const c = findPlacement(s, initialPhases(s), { x: 90, y: 0 }, 0)!;
     expect(c.attach.kind).toBe("mesh");
+  });
+
+  it("a windmill blocks the two layers above it, but not the third", () => {
+    const pieces: Piece[] = [{ id: 0, type: "windmill", teeth: WINDMILL_TEETH, z: 0, tier: 0, attach: { kind: "free", x: 0, y: 0 } }];
+    expect(pieceHeight(pieces[0])).toBe(3);
+    const s = solve(pieces);
+    const angles = initialPhases(s);
+    const mill = s.byId.get(0)!;
+    for (const z of [1, 2]) {
+      const c = findPlacement(s, angles, { x: 0, y: 0 }, z);
+      if (c) expect(Math.hypot(c.x, c.y)).toBeGreaterThanOrEqual(mill.rOuter + c.rOuter);
+    }
+    const above = findPlacement(s, angles, { x: 0, y: 0 }, 3)!;
+    expect(Math.hypot(above.x, above.y)).toBeLessThan(1);
+    expect(topLayer(pieces)).toBe(0); // tall pieces don't open layers
+  });
+
+  it("a windmill is placed with its fixed gear, meshing like any other piece", () => {
+    const m = startMachine();
+    const c = findPlacement(m.solved, m.angles, { x: 120, y: 0 }, 0, { teeth: WINDMILL_TEETH, height: 3 })!;
+    expect(c.teeth).toBe(WINDMILL_TEETH);
+    const after = applyPlacement(m.pieces, m.solved, m.angles, c, 1, 0, "windmill");
+    expect(after.byId.get(1)!.type).toBe("windmill");
+    expect(after.networks[after.byId.get(0)!.network].powered).toBe(true);
   });
 });

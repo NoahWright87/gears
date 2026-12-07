@@ -2,16 +2,24 @@
  * Power (docs/game-design.md §4): generators feed networks, gears draw from
  * them, and each network's speed follows from what's available.
  *
- * So far the only generator is the hand crank. Its battery supplies whatever
- * its network needs, so a charged network runs at base speed (1×) and a flat
- * one coasts to a stop. More gears drain the battery faster. Generators with
- * a steady output (the windmill, phase 5) will add supply on top, and speed
- * becomes supply ÷ demand, which can go above 1×.
+ * Two kinds of generator so far:
+ *
+ * - A hand crank's battery makes up whatever its network is short of, so a
+ *   charged network never runs slower than base speed (1×). A flat one coasts
+ *   to a stop.
+ * - A windmill gives a steady supply. Speed is supply ÷ demand, so a network
+ *   with more wind than it needs runs above 1×, and one with too little runs
+ *   slower but never stops. Cranks only drain for the shortfall.
  */
 import type { Network, Solved, SolvedGear } from "./model";
 
 /** Teeth on a crank's built-in gear. */
 export const CRANK_TEETH = 16;
+
+/** Teeth on a windmill's built-in gear. */
+export const WINDMILL_TEETH = 20;
+/** Steady power a windmill supplies (constant until weather arrives, §7). */
+export const WINDMILL_OUTPUT = 6;
 
 /** What a crank's own gear draws, so a crank on its own still runs down. */
 const CRANK_DRAW = 0.5;
@@ -45,7 +53,15 @@ export function gearDraw(teeth: number, z: number, tier: number): number {
 }
 
 export function pieceDraw(g: SolvedGear): number {
+  if (g.type === "windmill") return 0;
   return g.type === "crank" ? CRANK_DRAW : gearDraw(g.teeth, g.z, g.tier);
+}
+
+/** Steady supply from a network's windmills. */
+export function steadySupply(s: Solved, net: Network): number {
+  let w = 0;
+  for (const id of net.generators) if (s.byId.get(id)!.type === "windmill") w += WINDMILL_OUTPUT;
+  return w;
 }
 
 /** Total draw of a network at base speed. */
@@ -97,14 +113,18 @@ export function visualSpeed(speed: number): number {
  */
 export function stepPower(s: Solved, energy: Map<number, number>, speeds: number[], dtSec: number) {
   for (const net of s.networks) {
-    let target = 0;
+    const need = demand(s, net);
+    const steady = steadySupply(s, net);
+    let target = need > 0 ? steady / need : 0;
     const have = stored(net, energy);
-    if (have > 0) {
+    if (target < 1 && have > 0) {
+      // Batteries make up the shortfall, so the network holds base speed.
       target = 1;
-      const use = Math.min(have, demand(s, net) * dtSec);
+      const use = Math.min(have, (need - steady) * dtSec);
       // Each crank gives its share, so they run flat together.
       for (const id of net.generators) {
-        const e = energy.get(id) ?? 0;
+        const e = energy.get(id);
+        if (e === undefined) continue;
         energy.set(id, Math.max(0, e - (use * e) / have));
       }
     }

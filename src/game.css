@@ -136,6 +136,25 @@ body.gears-game {
   .crank.is-flat .crank-battery-track { animation: none; stroke: color-mix(in srgb, var(--power) 55%, transparent); }
 }
 
+/* Windmill: a pale timber tower with canvas sails, standing three layers tall. */
+.windmill .gear-path { fill: #a98b62; stroke: #5e4a30; }
+.windmill-hub { fill: #5e4a30; }
+.windmill-tower { fill: #cbb48f; stroke: #5e4a30; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.windmill-sails path { fill: #f1e9d8; stroke: #5e4a30; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.windmill-sails circle { fill: #5e4a30; }
+/* Parts above the focus never catch taps meant for the layer you're on. */
+.windmill-upper { pointer-events: none; }
+
+/* Short messages: a blueprint revealed or bought, or what a locked one needs. */
+.toast { top: auto; bottom: var(--spacing-md); pointer-events: none; }
+
+/* Blueprints in the build menu: a silhouette until revealed, then a dashed "for sale" outline. */
+.build-item.is-locked { opacity: 0.55; cursor: help; }
+.build-item.is-locked .hud-btn__icon { fill: currentColor; stroke: none; opacity: 0.6; }
+.build-item.is-locked .hud-btn__label { visibility: hidden; }
+.build-item.is-blueprint { border-style: dashed; border-color: var(--warning, #eab308); }
+.build-item[hidden] { display: none; }
+
 /* Fit-to-screen button, floating over the board */
 .fit-btn {
   position: absolute;

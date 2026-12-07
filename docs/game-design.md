@@ -1,6 +1,6 @@
 # Gears: Game Design
 
-Status: agreed in discussion. Phases 1–4 (§10) are built; the rest is not yet.
+Status: agreed in discussion. Phases 1–5 (§10) are built; the rest is not yet.
 
 ## What Gears is
 
@@ -175,7 +175,7 @@ Starting milestone table (numbers to tune):
 | ----------------------------- | ---------------- |
 | 5 gears placed                | Crank upgrades   |
 | 10 gears placed               | Extend axle      |
-| 1,000 total revolutions       | Windmill         |
+| 300 total revolutions         | Windmill         |
 | First gear upgraded to bronze | Chime            |
 | Reach layer 3                 | Sideways gear    |
 | 3 separate networks           | Belt             |
@@ -286,7 +286,7 @@ Each phase leaves the game playable.
 4. **Depth** (done; the crank is the first tall piece: its handle blocks the layer above)
    - Extend axle; layer focus with blur and parallax.
    - Pieces with a height range, blocking layers they occupy.
-5. **Progression**
+5. **Progression** (done; blueprints so far: crank upgrades, extend axle, windmill. The rest of the §5 table joins with its pieces. A windmill's surplus isn't stored yet; that's the spring's job)
    - Milestones reveal blueprints, cash buys them.
    - Windmill (constant output at first).
 6. **Machines**

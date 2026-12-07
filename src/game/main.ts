@@ -29,13 +29,22 @@ import {
   demand,
   gearDraw,
   stepPower,
+  steadySupply,
   stored,
   visualSpeed,
+  WINDMILL_OUTPUT,
+  WINDMILL_TEETH,
 } from "./power";
+import { Unlocks, blueprint, type BlueprintId } from "./unlocks";
 
 // --- Tuning ---------------------------------------------------------------
 
 const STARTING_SCORE = 500;
+/** Building a windmill: base × growth^(windmills already built). */
+const WINDMILL_BASE_COST = 500;
+const WINDMILL_COST_GROWTH = 3;
+/** How long a toast message stays up. */
+const TOAST_MS = 3000;
 
 /** How much smaller each layer below the focus looks (and larger above), for depth and parallax. */
 const LAYER_DEPTH = 0.08;
@@ -83,6 +92,7 @@ const popActions = byId("popActions");
 const popMaxed = byId("popMaxed");
 const powerEl = byId("powerValue");
 const crankCostEl = byId("crankCost");
+const toastEl = byId("toast");
 
 // --- State ----------------------------------------------------------------
 
@@ -103,6 +113,10 @@ const energy = new Map<number, number>([[0, crankCapacity(0) / 2]]);
 let speeds: number[] = [];
 
 let score = STARTING_SCORE;
+/** Milestones reached and blueprints bought (§5). */
+const unlocks = new Unlocks();
+/** Full turns made by every gear so far, for milestones. */
+let revolutions = 0;
 /** What the build menu will place. */
 let buildPiece: Piece["type"] = "gear";
 /** Piece whose popover is open. */
@@ -169,6 +183,37 @@ function crankPiece(id: number): CrankPiece | undefined {
 }
 
 const cranksBuilt = () => pieces.filter((p) => p.type === "crank").length;
+const windmillsBuilt = () => pieces.filter((p) => p.type === "windmill").length;
+const windmillCost = () => Math.ceil(WINDMILL_BASE_COST * WINDMILL_COST_GROWTH ** windmillsBuilt());
+
+let toastTimer = 0;
+function toast(text: string) {
+  toastEl.textContent = text;
+  toastEl.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (toastEl.hidden = true), TOAST_MS);
+}
+
+/** Reveals any blueprints whose milestones have just been reached. */
+function checkMilestones() {
+  const fresh = unlocks.update({ gears: pieces.filter((p) => p.type === "gear").length, revolutions });
+  if (!fresh.length) return;
+  toast(`New blueprint: ${fresh.map((b) => b.name).join(", ")}`);
+  updateButtons();
+}
+
+/** A tap on a blueprint in the build menu: say what it needs, or buy it. */
+function blueprintTap(id: BlueprintId) {
+  const b = blueprint(id);
+  const state = unlocks.state(id);
+  if (state === "hidden") return toast(`Locked: ${b.hint.toLowerCase()} to reveal this blueprint.`);
+  if (state === "owned") return;
+  const paid = unlocks.buy(id, score);
+  if (paid === null) return toast(`${b.name} blueprint: ${formatScore(b.price)} pts`);
+  addScore(-paid);
+  toast(`${b.name} unlocked. ${b.bought}.`);
+  updateButtons();
+}
 
 /** Re-solves after the machine changed, keeping network speeds steady. */
 function setSolved(next: Solved) {
@@ -279,11 +324,14 @@ function render() {
   spinEls.clear();
   batteryEls.clear();
   layerGroups.clear();
-  const visible = solved.list.filter((g) => g.z <= viewLayer + LAYERS_SHOWN_ABOVE).sort((a, b) => a.z - b.z);
+  const maxShown = viewLayer + LAYERS_SHOWN_ABOVE;
+  // Make the layer groups bottom to top first, since tall pieces draw into several.
+  for (let z = 0; z <= Math.min(maxShown, topLayer(pieces) + 2); z++) layerGroup(z);
+  const visible = solved.list.filter((g) => g.z <= maxShown).sort((a, b) => a.z - b.z);
   for (const g of visible) {
     const group = svgEl("g", { transform: `translate(${g.x.toFixed(2)} ${g.y.toFixed(2)})` });
     let cls = "gear-group";
-    if (g.type === "crank") cls += " crank";
+    if (g.type !== "gear") cls += ` ${g.type}`;
     if (g.id === selectedId) cls += " is-selected";
     if (g.id === hoveredId) cls += " is-hovered";
     group.setAttribute("class", cls);
@@ -312,12 +360,48 @@ function render() {
       spins.push(handle);
     }
 
+    if (g.type === "windmill") {
+      group.appendChild(svgEl("circle", { r: g.rRoot * 0.35, class: "windmill-hub" }));
+      spins.push(...drawWindmillUpper(g, maxShown));
+    }
+
     layerGroup(g.z).appendChild(group);
     gearEls.set(g.id, group);
     spinEls.set(g.id, spins);
   }
   updateParallax();
   updateBatteries();
+}
+
+/**
+ * A windmill's tower (on the layer above its gear) and its sails (two layers
+ * up). They sit in those layers' groups so they get the same depth effects.
+ * Returns the sails, which turn with the gear.
+ */
+function drawWindmillUpper(g: SolvedGear, maxShown: number): SVGGElement[] {
+  const at = `translate(${g.x.toFixed(2)} ${g.y.toFixed(2)})`;
+  if (g.z + 1 <= maxShown) {
+    const tower = svgEl("g", { transform: at, class: "windmill-upper" });
+    const w = g.rRoot * 0.5;
+    tower.appendChild(svgEl("rect", { x: -w / 2, y: -w / 2, width: w, height: w, rx: w * 0.15, class: "windmill-tower" }));
+    layerGroup(g.z + 1).appendChild(tower);
+  }
+  if (g.z + 2 > maxShown) return [];
+  const outer = svgEl("g", { transform: at, class: "windmill-upper" });
+  const sails = svgEl("g", { transform: spinTransform(g.id), class: "windmill-sails" });
+  const len = g.rOuter * 0.98;
+  const wide = len * 0.24;
+  for (let i = 0; i < 4; i++) {
+    const blade = svgEl("path", {
+      d: `M ${len * 0.12} ${-wide * 0.15} L ${len} ${-wide} L ${len} ${wide * 0.1} L ${len * 0.12} ${wide * 0.15} Z`,
+      transform: `rotate(${i * 90})`,
+    });
+    sails.appendChild(blade);
+  }
+  sails.appendChild(svgEl("circle", { r: g.module * 1.2 }));
+  outer.appendChild(sails);
+  layerGroup(g.z + 2).appendChild(outer);
+  return [sails];
 }
 
 /** One group per layer, so each layer can be dimmed, blurred and shifted as a whole. */
@@ -395,6 +479,33 @@ function updateButtons() {
   crankCostEl.textContent = formatScore(nextCrank);
   for (const b of buildItems) {
     if (b.dataset.piece === "crank") b.classList.toggle("is-unaffordable", score < nextCrank);
+    const bp = b.dataset.blueprint as BlueprintId | undefined;
+    if (!bp) continue;
+    const state = unlocks.state(bp);
+    const info = blueprint(bp);
+    const costEl = b.querySelector(".hud-btn__cost")!;
+    b.classList.toggle("is-locked", state === "hidden");
+    b.classList.toggle("is-blueprint", state === "revealed");
+    if (state === "hidden") {
+      b.dataset.tip = info.hint;
+      b.setAttribute("aria-label", `Locked blueprint. ${info.hint}`);
+      costEl.textContent = "?";
+      b.classList.remove("is-unaffordable");
+    } else if (state === "revealed") {
+      b.dataset.tip = `${info.name} blueprint: buy to unlock`;
+      b.setAttribute("aria-label", `Buy ${info.name} blueprint`);
+      costEl.textContent = formatScore(info.price);
+      b.classList.toggle("is-unaffordable", score < info.price);
+    } else if (b.dataset.piece) {
+      // Bought: it's an ordinary build item now.
+      b.dataset.tip = "Windmill: steady power, no tapping";
+      b.removeAttribute("aria-label");
+      costEl.textContent = formatScore(windmillCost());
+      b.classList.toggle("is-unaffordable", score < windmillCost());
+    } else {
+      // Bought features live in piece popovers, so the menu slot goes away.
+      b.hidden = true;
+    }
   }
 
   layerDisplay.textContent = `L${String(viewLayer).padStart(2, "0")}`;
@@ -418,6 +529,10 @@ function candidateAt(p: { x: number; y: number }): Candidate | null {
     const c = findPlacement(solved, angles, p, viewLayer, { teeth: CRANK_TEETH, height: pieceHeight({ type: "crank" }) });
     return c && { ...c, cost: crankCost(cranksBuilt()) };
   }
+  if (buildPiece === "windmill") {
+    const c = findPlacement(solved, angles, p, viewLayer, { teeth: WINDMILL_TEETH, height: pieceHeight({ type: "windmill" }) });
+    return c && { ...c, cost: windmillCost() };
+  }
   return findPlacement(solved, angles, p, viewLayer);
 }
 
@@ -429,7 +544,8 @@ function showPreviewAt(p: { x: number; y: number }): Candidate | null {
   }
   previewGear.setAttribute("d", gearOutline(c.teeth, c.z));
   previewGear.setAttribute("transform", `translate(${c.x} ${c.y}) rotate(${c.angle})`);
-  previewGear.style.fill = placingType() === "crank" ? "var(--crank-fill)" : materialPaint(0);
+  const type = placingType();
+  previewGear.style.fill = type === "crank" ? "var(--crank-fill)" : type === "windmill" ? "#a98b62" : materialPaint(0);
   previewGear.classList.toggle("error", score < c.cost);
   previewCenter.setAttribute("cx", String(c.x));
   previewCenter.setAttribute("cy", String(c.y));
@@ -459,20 +575,21 @@ function placeAt(p: { x: number; y: number }) {
   const type = placingType();
   setSolved(applyPlacement(pieces, solved, angles, c, id, 0, type));
   if (extendFrom !== null) endExtend();
-  if (type === "crank") {
-    // Cranks are occasional; go back to building gears.
-    energy.set(id, 0);
+  if (type === "crank") energy.set(id, 0);
+  if (type !== "gear") {
+    // Generators are occasional; go back to building gears.
     selectBuildItem(buildItems.find((b) => b.dataset.piece === "gear")!);
   }
   render();
   updateButtons();
+  checkMilestones();
 }
 
 // --- Piece popover --------------------------------------------------------
 
-function swatch(el: HTMLElement, tier: number | "crank") {
-  if (tier === "crank") {
-    el.style.background = "var(--crank-fill)";
+function swatch(el: HTMLElement, tier: number | "crank" | "windmill") {
+  if (tier === "crank" || tier === "windmill") {
+    el.style.background = tier === "crank" ? "var(--crank-fill)" : "#a98b62";
     return;
   }
   const m = material(tier);
@@ -490,7 +607,7 @@ type Action = {
   costPrefix?: string;
   run: () => void;
 };
-type PopoverSpec = { title: () => string; swatch: () => number | "crank"; stats: Stat[]; actions: Action[] };
+type PopoverSpec = { title: () => string; swatch: () => number | "crank" | "windmill"; stats: Stat[]; actions: Action[] };
 let liveStats: Array<{ dd: HTMLElement; value: () => string }> = [];
 let liveActions: Array<{ btn: HTMLButtonElement; text: HTMLElement; swatchEl?: HTMLElement; costEl: HTMLElement; a: Action }> = [];
 
@@ -514,7 +631,7 @@ function gearPopover(g: SolvedGear): PopoverSpec {
         run: () => upgradeGear(g.id),
       },
       {
-        label: () => (canExtendAxle(solved, angles, g.id) ? "Extend axle ↑" : null),
+        label: () => (unlocks.has("extendAxle") && canExtendAxle(solved, angles, g.id) ? "Extend axle ↑" : null),
         cost: () => gearCost(MIN_TEETH, g.z + 1),
         costPrefix: "from ",
         run: () => startExtend(g.id),
@@ -537,7 +654,9 @@ function crankPopover(g: SolvedGear): PopoverSpec {
       {
         label: "Runs",
         value: () => {
-          const secs = stored(net(), energy) / demand(solved, net());
+          const short = demand(solved, net()) - steadySupply(solved, net());
+          if (short <= 0) return "On wind";
+          const secs = stored(net(), energy) / short;
           return secs >= 1 ? formatDuration(secs) : "Tap it!";
         },
       },
@@ -545,7 +664,7 @@ function crankPopover(g: SolvedGear): PopoverSpec {
     actions: [
       {
         label: () =>
-          crankUpgradeCost("tap", crank.tapLevel) === null
+          !unlocks.has("crankUpgrades") || crankUpgradeCost("tap", crank.tapLevel) === null
             ? null
             : `Stronger crank: ${Math.round(crankTapEnergy(crank.tapLevel + 1))}/tap`,
         cost: () => crankUpgradeCost("tap", crank.tapLevel),
@@ -553,13 +672,28 @@ function crankPopover(g: SolvedGear): PopoverSpec {
       },
       {
         label: () =>
-          crankUpgradeCost("battery", crank.batteryLevel) === null
+          !unlocks.has("crankUpgrades") || crankUpgradeCost("battery", crank.batteryLevel) === null
             ? null
             : `Bigger battery: ${Math.round(crankCapacity(crank.batteryLevel + 1))}`,
         cost: () => crankUpgradeCost("battery", crank.batteryLevel),
         run: () => upgradeCrank(g.id, "battery"),
       },
     ],
+  };
+}
+
+function windmillPopover(g: SolvedGear): PopoverSpec {
+  const net = () => solved.networks[solved.byId.get(g.id)!.network];
+  return {
+    title: () => "Windmill",
+    swatch: () => "windmill",
+    stats: [
+      { label: "Output", value: () => `${WINDMILL_OUTPUT.toFixed(1)}/s` },
+      { label: "Supply", value: () => `${steadySupply(solved, net()).toFixed(1)}/s` },
+      { label: "Draw", value: () => `${demand(solved, net()).toFixed(1)}/s` },
+      { label: "Speed", value: () => `${(speeds[net().id] ?? 0).toFixed(2)}×` },
+    ],
+    actions: [],
   };
 }
 
@@ -570,7 +704,7 @@ function formatDuration(secs: number) {
 }
 
 let popTitleFn: () => string = () => "";
-let popSwatchFn: () => number | "crank" = () => 0;
+let popSwatchFn: () => number | "crank" | "windmill" = () => 0;
 
 function openPopover(id: number) {
   const g = solved.byId.get(id);
@@ -580,7 +714,7 @@ function openPopover(id: number) {
   markGear(selectedId, "is-selected", true);
   hidePreview();
 
-  const spec = g.type === "crank" ? crankPopover(g) : gearPopover(g);
+  const spec = g.type === "crank" ? crankPopover(g) : g.type === "windmill" ? windmillPopover(g) : gearPopover(g);
   popTitleFn = spec.title;
   popSwatchFn = spec.swatch;
   popStats.replaceChildren();
@@ -925,8 +1059,11 @@ svg.addEventListener(
 // --- Build menu and layers ------------------------------------------------
 
 function selectBuildItem(item: HTMLButtonElement) {
+  const bp = item.dataset.blueprint as BlueprintId | undefined;
+  if (bp && !unlocks.has(bp)) return blueprintTap(bp);
+  if (!item.dataset.piece) return;
   endExtend();
-  buildPiece = item.dataset.piece === "crank" ? "crank" : "gear";
+  buildPiece = item.dataset.piece as Piece["type"];
   for (const b of buildItems) {
     const on = b === item;
     b.classList.toggle("is-selected", on);
@@ -972,6 +1109,7 @@ window.addEventListener("keyup", (e) => {
 
 let lastFrame = performance.now();
 let shownPower = "";
+let milestoneDue = false;
 function frame(now: number) {
   const dtSec = Math.min(0.1, (now - lastFrame) / 1000);
   const dt = dtSec * 60; // frames at 60 fps
@@ -989,11 +1127,17 @@ function frame(now: number) {
     if (t >= 360) {
       const turns = Math.floor(t / 360);
       t -= turns * 360;
+      revolutions += turns;
+      milestoneDue = true;
       const points = earnPerTurn(g.teeth, g.z, g.tier) * turns;
       addScore(points);
       if (g.z === viewLayer) spawnFloatingText(g.x, g.y, `+${formatScore(points)}`);
     }
     turned.set(g.id, t);
+  }
+  if (milestoneDue) {
+    milestoneDue = false;
+    checkMilestones();
   }
   updateBatteries();
   let total = 0;
@@ -1014,9 +1158,10 @@ handleResize();
 fitView();
 render();
 addScore(0);
+checkMilestones();
 requestAnimationFrame(frame);
 
 // Exposed for debugging in the console.
 Object.assign(window, {
-  gears: { pieces, energy, get solved() { return solved; }, get speeds() { return speeds; }, MATERIALS },
+  gears: { pieces, energy, unlocks, get revolutions() { return revolutions; }, get solved() { return solved; }, get speeds() { return speeds; }, MATERIALS },
 });
