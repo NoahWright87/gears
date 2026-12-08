@@ -45,13 +45,30 @@ export type CrankPiece = PieceBase & {
  * A windmill (§6): a tower three layers tall with a built-in gear at its base.
  * It gives a steady flow of power, with no tapping.
  */
-export type WindmillPiece = PieceBase & { type: "windmill" };
+export type WindmillPiece = PieceBase & {
+  type: "windmill";
+  /** Upgrade level: bigger sails, more power. */
+  level: number;
+};
+
+/**
+ * A machine on a gear's axle, one layer up (§6). It turns with the gear and
+ * reacts once per revolution: a chime rings, a lamp flashes. `teeth` only
+ * sets its footprint; it has no teeth to mesh with.
+ */
+export type MountPiece = PieceBase & { type: "chime" | "lamp" };
 
 /** Pieces in placement order; a piece's parent always comes before it. */
-export type Piece = GearPiece | CrankPiece | WindmillPiece;
+export type Piece = GearPiece | CrankPiece | WindmillPiece | MountPiece;
 
 /** Pieces that make power rather than cash. */
-export const isGenerator = (p: { type: Piece["type"] }) => p.type !== "gear";
+export const isGenerator = (p: { type: Piece["type"] }) => p.type === "crank" || p.type === "windmill";
+
+/** Axle-mounted machines. */
+export const isMount = (p: { type: Piece["type"] }): p is MountPiece => p.type === "chime" || p.type === "lamp";
+
+/** Whether a piece has teeth other gears can mesh with. */
+export const meshes = (p: { type: Piece["type"] }) => !isMount(p);
 
 /**
  * How many layers a piece takes up, from its own layer upward (§3). A gear
@@ -69,7 +86,7 @@ export function pieceHeight(p: { type: Piece["type"] }): number {
  */
 export function topLayer(pieces: readonly Piece[]): number {
   let top = 0;
-  for (const p of pieces) top = Math.max(top, p.z);
+  for (const p of pieces) if (!isMount(p)) top = Math.max(top, p.z);
   return top;
 }
 
@@ -162,7 +179,7 @@ export function solve(pieces: readonly Piece[]): Solved {
   for (const layer of byLayer.values()) {
     for (let i = 0; i < layer.length; i++) {
       for (let j = i + 1; j < layer.length; j++) {
-        if (contact(layer[i], layer[j]) === "mesh") link(layer[i].id, layer[j].id, "mesh");
+        if (meshes(layer[i]) && meshes(layer[j]) && contact(layer[i], layer[j]) === "mesh") link(layer[i].id, layer[j].id, "mesh");
       }
     }
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { START_TEETH, gearDims } from "./geometry";
 import { contact, initialPhases, phaseFrom, pieceHeight, solve, topLayer, type Piece, type Solved } from "./model";
-import { applyPlacement, canExtendAxle, findPlacement } from "./placement";
+import { MOUNT_TEETH, applyPlacement, canExtendAxle, findPlacement, mountSpot } from "./placement";
 import { CRANK_TEETH, WINDMILL_TEETH } from "./power";
 
 function startMachine() {
@@ -259,7 +259,7 @@ describe("tall pieces", () => {
   });
 
   it("a windmill blocks the two layers above it, but not the third", () => {
-    const pieces: Piece[] = [{ id: 0, type: "windmill", teeth: WINDMILL_TEETH, z: 0, tier: 0, attach: { kind: "free", x: 0, y: 0 } }];
+    const pieces: Piece[] = [{ id: 0, type: "windmill", teeth: WINDMILL_TEETH, z: 0, tier: 0, attach: { kind: "free", x: 0, y: 0 }, level: 0 }];
     expect(pieceHeight(pieces[0])).toBe(3);
     const s = solve(pieces);
     const angles = initialPhases(s);
@@ -280,5 +280,44 @@ describe("tall pieces", () => {
     const after = applyPlacement(m.pieces, m.solved, m.angles, c, 1, 0, "windmill");
     expect(after.byId.get(1)!.type).toBe("windmill");
     expect(after.networks[after.byId.get(0)!.network].powered).toBe(true);
+  });
+});
+
+describe("axle mounts", () => {
+  function mounted(type: "chime" | "lamp") {
+    const m = startMachine();
+    const c = mountSpot(m.solved, m.angles, 0)!;
+    expect(c).not.toBeNull();
+    const after = applyPlacement(m.pieces, m.solved, m.angles, c, 1, 0, type);
+    return { ...m, solved: after };
+  }
+
+  it("ride on a gear's axle one layer up, turning with it", () => {
+    const { solved } = mounted("chime");
+    const chime = solved.byId.get(1)!;
+    expect(chime.z).toBe(1);
+    expect(chime.teeth).toBe(MOUNT_TEETH);
+    expect(chime.ratio).toBe(solved.byId.get(0)!.ratio);
+    expect(chime.network).toBe(solved.byId.get(0)!.network);
+  });
+
+  it("take the axle, so nothing else mounts or stacks there", () => {
+    const { solved, angles } = mounted("lamp");
+    expect(mountSpot(solved, angles, 0)).toBeNull();
+    expect(canExtendAxle(solved, angles, 0)).toBe(false);
+  });
+
+  it("don't open a layer and never mesh with gears", () => {
+    const { pieces, solved, angles } = mounted("chime");
+    expect(topLayer(pieces)).toBe(0);
+    const lamp = solved.byId.get(1)!;
+    for (let a = 0; a < 6.28; a += 0.3) {
+      const r = lamp.rOuter + 20;
+      const c = findPlacement(solved, angles, { x: r * Math.cos(a), y: r * Math.sin(a) }, 1);
+      if (c) {
+        expect(c.contacts).not.toContain(1);
+        expect(contact(c, lamp)).toBeNull();
+      }
+    }
   });
 });

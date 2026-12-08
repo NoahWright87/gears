@@ -42,6 +42,12 @@
             <span id="modeHintText"></span>
             <button type="button" id="modeHintCancel" class="mode-hint__cancel">Cancel</button>
         </div>
+        <div class="sound-ctl" role="group" aria-label="Sound">
+            <button type="button" id="muteBtn" class="sound-ctl__mute" aria-label="Mute" aria-pressed="false" title="Mute">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="cross" d="M16 9l5 6M21 9l-5 6"/></svg>
+            </button>
+            <input type="range" id="volume" class="sound-ctl__volume" min="0" max="100" step="1" value="60" aria-label="Volume">
+        </div>
         <button type="button" id="fitBtn" class="fit-btn" aria-label="Fit machine to screen" title="Fit to screen">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/></svg>
         </button>
@@ -73,6 +79,16 @@
             <button type="button" class="hud-btn build-item" data-blueprint="extendAxle" aria-pressed="false" data-tip="Extend axle">
                 <svg class="hud-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="18" rx="8" ry="3"/><ellipse cx="12" cy="9" rx="5" ry="2"/><path d="M12 18V4M9 6l3-3 3 3"/></svg>
                 <span class="hud-btn__label">Axle</span>
+                <span class="hud-btn__cost"></span>
+            </button>
+            <button type="button" class="hud-btn build-item" data-blueprint="chime" aria-pressed="false" data-tip="Chime">
+                <svg class="hud-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17c1-2 1-4 1-7a5 5 0 0 1 10 0c0 3 0 5 1 7z"/><path d="M4 17h16M10.5 20a1.5 1.5 0 0 0 3 0"/></svg>
+                <span class="hud-btn__label">Chime</span>
+                <span class="hud-btn__cost"></span>
+            </button>
+            <button type="button" class="hud-btn build-item" data-blueprint="lamp" aria-pressed="false" data-tip="Lamp">
+                <svg class="hud-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.4.3.5.7.5 1.1v1h6v-1c0-.4.1-.8.5-1.1A6 6 0 0 0 12 3z"/></svg>
+                <span class="hud-btn__label">Lamp</span>
                 <span class="hud-btn__cost"></span>
             </button>
         </div>

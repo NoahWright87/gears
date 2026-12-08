@@ -10,6 +10,7 @@ import { MATERIALS, material } from "./materials";
 import {
   gearAt,
   initialPhases,
+  isMount,
   pieceHeight,
   solve,
   topLayer,
@@ -18,7 +19,8 @@ import {
   type Solved,
   type SolvedGear,
 } from "./model";
-import { applyPlacement, canExtendAxle, findPlacement, type Candidate } from "./placement";
+import { applyPlacement, canExtendAxle, findPlacement, mountSpot, type Candidate } from "./placement";
+import { MIN_STRIKE_GAP, Sound, noteIndex, noteName } from "./sound";
 import {
   CRANK_TEETH,
   carrySpeeds,
@@ -32,8 +34,10 @@ import {
   steadySupply,
   stored,
   visualSpeed,
-  WINDMILL_OUTPUT,
+  MOUNT_DRAW,
   WINDMILL_TEETH,
+  windmillOutput,
+  windmillUpgradeCost,
 } from "./power";
 import { Unlocks, blueprint, type BlueprintId } from "./unlocks";
 
@@ -45,6 +49,11 @@ const WINDMILL_BASE_COST = 500;
 const WINDMILL_COST_GROWTH = 3;
 /** How long a toast message stays up. */
 const TOAST_MS = 3000;
+/** Price of the first chime and lamp; each one after costs MOUNT_COST_GROWTH times more. */
+const MOUNT_BASE_COST = { chime: 300, lamp: 3000 } as const;
+const MOUNT_COST_GROWTH = 1.25;
+/** How fast a lamp's flash fades, per second. */
+const LAMP_FADE = 2.5;
 
 /** How much smaller each layer below the focus looks (and larger above), for depth and parallax. */
 const LAYER_DEPTH = 0.08;
@@ -93,6 +102,8 @@ const popMaxed = byId("popMaxed");
 const powerEl = byId("powerValue");
 const crankCostEl = byId("crankCost");
 const toastEl = byId("toast");
+const muteBtn = byId<HTMLButtonElement>("muteBtn");
+const volumeEl = byId<HTMLInputElement>("volume");
 
 // --- State ----------------------------------------------------------------
 
@@ -117,6 +128,7 @@ let score = STARTING_SCORE;
 const unlocks = new Unlocks();
 /** Full turns made by every gear so far, for milestones. */
 let revolutions = 0;
+const sound = new Sound();
 /** What the build menu will place. */
 let buildPiece: Piece["type"] = "gear";
 /** Piece whose popover is open. */
@@ -184,6 +196,8 @@ function crankPiece(id: number): CrankPiece | undefined {
 
 const cranksBuilt = () => pieces.filter((p) => p.type === "crank").length;
 const windmillsBuilt = () => pieces.filter((p) => p.type === "windmill").length;
+const mountCost = (type: "chime" | "lamp") =>
+  Math.ceil(MOUNT_BASE_COST[type] * MOUNT_COST_GROWTH ** pieces.filter((p) => p.type === type).length);
 const windmillCost = () => Math.ceil(WINDMILL_BASE_COST * WINDMILL_COST_GROWTH ** windmillsBuilt());
 
 let toastTimer = 0;
@@ -196,7 +210,9 @@ function toast(text: string) {
 
 /** Reveals any blueprints whose milestones have just been reached. */
 function checkMilestones() {
-  const fresh = unlocks.update({ gears: pieces.filter((p) => p.type === "gear").length, revolutions });
+  let topTier = 0;
+  for (const p of pieces) if (p.type === "gear") topTier = Math.max(topTier, p.tier);
+  const fresh = unlocks.update({ gears: pieces.filter((p) => p.type === "gear").length, revolutions, topTier });
   if (!fresh.length) return;
   toast(`New blueprint: ${fresh.map((b) => b.name).join(", ")}`);
   updateButtons();
@@ -323,6 +339,7 @@ function render() {
   gearEls.clear();
   spinEls.clear();
   batteryEls.clear();
+  mountEls.clear();
   layerGroups.clear();
   const maxShown = viewLayer + LAYERS_SHOWN_ABOVE;
   // Make the layer groups bottom to top first, since tall pieces draw into several.
@@ -337,9 +354,11 @@ function render() {
     group.setAttribute("class", cls);
 
     const spin = svgEl("g", { transform: spinTransform(g.id) });
-    const path = svgEl("path", { d: gearOutline(g.teeth, g.z), "fill-rule": "evenodd", class: "gear-path" });
-    if (g.type === "gear") paintGear(path, g.tier);
-    spin.appendChild(path);
+    if (!isMount(g)) {
+      const path = svgEl("path", { d: gearOutline(g.teeth, g.z), "fill-rule": "evenodd", class: "gear-path" });
+      if (g.type === "gear") paintGear(path, g.tier);
+      spin.appendChild(path);
+    }
     group.appendChild(spin);
     const spins = [spin];
 
@@ -364,8 +383,11 @@ function render() {
       group.appendChild(svgEl("circle", { r: g.rRoot * 0.35, class: "windmill-hub" }));
       spins.push(...drawWindmillUpper(g, maxShown));
     }
+    if (isMount(g)) drawMount(g, group, spin);
 
-    layerGroup(g.z).appendChild(group);
+    // A machine sits right on its gear's axle cap, so it's drawn with that
+    // gear's layer: it reads as part of the gear instead of a faint ghost.
+    layerGroup(isMount(g) ? g.z - 1 : g.z).appendChild(group);
     gearEls.set(g.id, group);
     spinEls.set(g.id, spins);
   }
@@ -402,6 +424,56 @@ function drawWindmillUpper(g: SolvedGear, maxShown: number): SVGGElement[] {
   outer.appendChild(sails);
   layerGroup(g.z + 2).appendChild(outer);
   return [sails];
+}
+
+/** Chimes and lamps: what reacts when they come round. */
+const mountEls = new Map<number, { ripple?: SVGCircleElement; glow?: SVGCircleElement; flash: number }>();
+/** Degrees each mount has turned on screen since it last struck, and when it last struck. */
+const mountTurn = new Map<number, { deg: number; last: number }>();
+
+/** The gear a mount sits on. */
+const mountBase = (g: SolvedGear) => solved.byId.get(g.attach.kind === "axle" ? g.attach.parent : g.id)!;
+
+/**
+ * A chime is a small bell with a striker arm that turns with the axle; a lamp
+ * is a glass bulb with a shutter that turns, plus a glow in the color of the
+ * gear's material.
+ */
+function drawMount(g: SolvedGear, group: SVGGElement, spin: SVGGElement) {
+  const r = g.rOuter;
+  if (g.type === "chime") {
+    group.insertBefore(svgEl("circle", { r: r * 0.75, class: "chime-bell" }), spin);
+    group.insertBefore(svgEl("circle", { r: r * 0.45, class: "chime-bell-inner" }), spin);
+    spin.appendChild(svgEl("line", { x1: 0, y1: 0, x2: r * 0.95, y2: 0, class: "chime-arm", "stroke-width": g.module * 0.7 }));
+    spin.appendChild(svgEl("circle", { cx: r * 0.95, r: g.module * 0.8, class: "chime-striker" }));
+    spin.appendChild(svgEl("circle", { r: g.module * 0.7, class: "chime-striker" }));
+    const ripple = svgEl("circle", { r: r * 0.75, class: "chime-ripple" });
+    group.appendChild(ripple);
+    mountEls.set(g.id, { ripple, flash: 0 });
+  } else {
+    const color = material(mountBase(g).tier).fill;
+    const glow = svgEl("circle", { r: r * 1.6, class: "lamp-glow", fill: color, opacity: 0 });
+    group.insertBefore(glow, spin);
+    group.insertBefore(svgEl("circle", { r: r * 0.8, class: "lamp-bulb", fill: color }), spin);
+    spin.appendChild(svgEl("path", { d: `M 0 0 L ${r * 0.8} 0 A ${r * 0.8} ${r * 0.8} 0 0 1 0 ${r * 0.8} Z`, class: "lamp-shutter" }));
+    mountEls.set(g.id, { glow, flash: 0 });
+  }
+}
+
+/** A mount came round: ring or flash. */
+function strike(g: SolvedGear) {
+  const el = mountEls.get(g.id);
+  if (g.type === "chime") {
+    // Quieter when it's on a layer you aren't looking at, like a distant clock.
+    sound.chime(noteIndex(mountBase(g).teeth), g.z - 1 === viewLayer || g.z === viewLayer ? 1 : 0.5);
+    if (el?.ripple) {
+      el.ripple.classList.remove("is-ringing");
+      void el.ripple.getBoundingClientRect(); // restart the animation
+      el.ripple.classList.add("is-ringing");
+    }
+  } else if (el) {
+    el.flash = 1;
+  }
 }
 
 /** One group per layer, so each layer can be dimmed, blurred and shifted as a whole. */
@@ -636,6 +708,13 @@ function gearPopover(g: SolvedGear): PopoverSpec {
         costPrefix: "from ",
         run: () => startExtend(g.id),
       },
+      ...(["chime", "lamp"] as const).map(
+        (type): Action => ({
+          label: () => (unlocks.has(type) && mountSpot(solved, angles, g.id) ? `Mount ${type} ↑` : null),
+          cost: () => mountCost(type),
+          run: () => mountOn(g.id, type),
+        }),
+      ),
     ],
   };
 }
@@ -683,15 +762,47 @@ function crankPopover(g: SolvedGear): PopoverSpec {
 }
 
 function windmillPopover(g: SolvedGear): PopoverSpec {
+  const mill = () => pieces.find((p) => p.id === g.id) as Extract<Piece, { type: "windmill" }>;
   const net = () => solved.networks[solved.byId.get(g.id)!.network];
   return {
     title: () => "Windmill",
     swatch: () => "windmill",
     stats: [
-      { label: "Output", value: () => `${WINDMILL_OUTPUT.toFixed(1)}/s` },
+      { label: "Output", value: () => `${windmillOutput(mill().level).toFixed(1)}/s` },
       { label: "Supply", value: () => `${steadySupply(solved, net()).toFixed(1)}/s` },
       { label: "Draw", value: () => `${demand(solved, net()).toFixed(1)}/s` },
       { label: "Speed", value: () => `${(speeds[net().id] ?? 0).toFixed(2)}×` },
+    ],
+    actions: [
+      {
+        label: () => (windmillUpgradeCost(mill().level) === null ? null : `Bigger sails: ${windmillOutput(mill().level + 1).toFixed(1)}/s`),
+        cost: () => windmillUpgradeCost(mill().level),
+        run: () => {
+          const cost = windmillUpgradeCost(mill().level);
+          if (cost === null || score < cost) return;
+          mill().level++;
+          const live = solved.byId.get(g.id);
+          if (live?.type === "windmill") live.level = mill().level;
+          spawnFloatingText(g.x, g.y, "Bigger sails");
+          addScore(-cost);
+        },
+      },
+    ],
+  };
+}
+
+function mountPopover(g: SolvedGear): PopoverSpec {
+  const base = () => mountBase(g);
+  const isChime = g.type === "chime";
+  return {
+    title: () => (isChime ? "Chime" : "Lamp"),
+    swatch: () => base().tier,
+    stats: [
+      isChime
+        ? { label: "Note", value: () => noteName(noteIndex(base().teeth)) }
+        : { label: "Color", value: () => material(base().tier).name },
+      { label: "Speed", value: () => ((speeds[g.network] ?? 0) > 0 ? `${rpm(g.ratio, speeds[g.network]).toFixed(1)} rpm` : "Still") },
+      { label: "Draw", value: () => `${MOUNT_DRAW.toFixed(1)}/s` },
     ],
     actions: [],
   };
@@ -714,7 +825,8 @@ function openPopover(id: number) {
   markGear(selectedId, "is-selected", true);
   hidePreview();
 
-  const spec = g.type === "crank" ? crankPopover(g) : g.type === "windmill" ? windmillPopover(g) : gearPopover(g);
+  const spec =
+    g.type === "crank" ? crankPopover(g) : g.type === "windmill" ? windmillPopover(g) : isMount(g) ? mountPopover(g) : gearPopover(g);
   popTitleFn = spec.title;
   popSwatchFn = spec.swatch;
   popStats.replaceChildren();
@@ -832,6 +944,25 @@ function upgradeGear(id: number) {
   if (path) paintGear(path, g.tier);
   spawnFloatingText(g.x, g.y, material(g.tier).name);
   addScore(-cost);
+  // A lamp on this axle takes the new color.
+  for (const m of solved.list) {
+    if (m.type === "lamp" && m.attach.kind === "axle" && m.attach.parent === id) render();
+  }
+  checkMilestones();
+}
+
+/** Puts a chime or lamp on a gear's axle. */
+function mountOn(id: number, type: "chime" | "lamp") {
+  const c = mountSpot(solved, angles, id);
+  const cost = mountCost(type);
+  if (!c || score < cost) return;
+  addScore(-cost);
+  const g = solved.byId.get(id)!;
+  spawnFloatingText(g.x, g.y, `-${formatScore(cost)}`, true);
+  closePopover();
+  setSolved(applyPlacement(pieces, solved, angles, c, nextId++, 0, type));
+  render();
+  updateButtons();
 }
 
 function upgradeCrank(id: number, kind: "tap" | "battery") {
@@ -1094,6 +1225,23 @@ layerDownBtn.addEventListener("click", () => changeLayer(-1));
 layerUpBtn.addEventListener("click", () => changeLayer(1));
 fitBtn.addEventListener("click", fitView);
 
+// Sound: mute and volume, remembered between visits.
+function showSound() {
+  volumeEl.value = String(Math.round(sound.volume * 100));
+  muteBtn.setAttribute("aria-pressed", String(sound.muted));
+  muteBtn.classList.toggle("is-muted", sound.muted || sound.volume === 0);
+  muteBtn.title = sound.muted ? "Unmute" : "Mute";
+}
+muteBtn.addEventListener("click", () => {
+  sound.set(sound.volume, !sound.muted);
+  showSound();
+});
+volumeEl.addEventListener("input", () => {
+  sound.set(Number(volumeEl.value) / 100, false);
+  showSound();
+});
+showSound();
+
 // Cheat: hold X to multiply funds by 10.
 let xHeld = false;
 window.addEventListener("keydown", (e) => {
@@ -1121,6 +1269,19 @@ function frame(now: number) {
     if (speed === 0) continue;
     angles.set(g.id, ((angles.get(g.id) ?? 0) + BASE_SPEED * g.ratio * visual[g.network] * dt) % 360);
     for (const el of spinEls.get(g.id) ?? []) el.setAttribute("transform", spinTransform(g.id));
+    if (isMount(g)) {
+      // React once per revolution as seen on screen, so sound and sight agree.
+      const m = mountTurn.get(g.id) ?? { deg: 0, last: 0 };
+      m.deg += Math.abs(BASE_SPEED * g.ratio * visual[g.network] * dt);
+      if (m.deg >= 360) {
+        m.deg %= 360;
+        if (now / 1000 - m.last >= MIN_STRIKE_GAP) {
+          m.last = now / 1000;
+          strike(g);
+        }
+      }
+      mountTurn.set(g.id, m);
+    }
     if (g.type !== "gear") continue; // generators make power, not cash
     // Cash follows the true speed, however fast that is.
     let t = (turned.get(g.id) ?? 0) + Math.abs(BASE_SPEED * g.ratio * speed * dt);
@@ -1138,6 +1299,11 @@ function frame(now: number) {
   if (milestoneDue) {
     milestoneDue = false;
     checkMilestones();
+  }
+  for (const el of mountEls.values()) {
+    if (!el.glow || el.flash <= 0) continue;
+    el.flash = Math.max(0, el.flash - LAMP_FADE * dtSec);
+    el.glow.setAttribute("opacity", (el.flash * 0.55).toFixed(3));
   }
   updateBatteries();
   let total = 0;

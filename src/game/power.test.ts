@@ -13,6 +13,8 @@ import {
   visualSpeed,
   WINDMILL_OUTPUT,
   WINDMILL_TEETH,
+  windmillOutput,
+  windmillUpgradeCost,
 } from "./power";
 
 const crank = (id: number, x: number): Piece => ({
@@ -118,9 +120,20 @@ const windmill = (id: number, x: number): Piece => ({
   z: 0,
   tier: 0,
   attach: { kind: "free", x, y: 0 },
+  level: 0,
 });
 
 describe("a windmill's network", () => {
+  it("gets faster with each upgrade, and upgrades cost more each time", () => {
+    for (let l = 0; l < 5; l++) {
+      expect(windmillOutput(l + 1)).toBeGreaterThan(windmillOutput(l));
+      expect(windmillUpgradeCost(l + 1)!).toBeGreaterThan(windmillUpgradeCost(l)!);
+    }
+    const slow = run([windmill(0, 0), gear(1, 0, 40)], new Map(), 10).speeds[0];
+    const fast = run([{ ...windmill(0, 0), level: 3 } as Piece, gear(1, 0, 40)], new Map(), 10).speeds[0];
+    expect(fast).toBeGreaterThan(slow * 3);
+  });
+
   it("runs at supply ÷ demand, above 1× when there's wind to spare", () => {
     const pieces = [windmill(0, 0), gear(1, 0, 16)];
     const { s, speeds } = run(pieces, new Map(), 10);

@@ -13,9 +13,11 @@ export type Progress = {
   gears: number;
   /** Full turns made by all gears, ever. */
   revolutions: number;
+  /** Highest material tier any gear has reached. */
+  topTier: number;
 };
 
-export type BlueprintId = "crankUpgrades" | "extendAxle" | "windmill";
+export type BlueprintId = "crankUpgrades" | "extendAxle" | "windmill" | "chime" | "lamp";
 
 export type Blueprint = {
   id: BlueprintId;
@@ -26,6 +28,8 @@ export type Blueprint = {
   bought: string;
   price: number;
   reached: (p: Progress) => boolean;
+  /** Not revealed until this blueprint is owned, so unlocks come in order. */
+  after?: BlueprintId;
 };
 
 export const BLUEPRINTS: readonly Blueprint[] = [
@@ -38,20 +42,37 @@ export const BLUEPRINTS: readonly Blueprint[] = [
     reached: (p) => p.gears >= 5,
   },
   {
-    id: "extendAxle",
-    name: "Extend axle",
-    hint: "Place 10 gears",
-    bought: "Tap a gear to extend its axle",
-    price: 400,
-    reached: (p) => p.gears >= 10,
-  },
-  {
     id: "windmill",
     name: "Windmill",
     hint: "Turn gears 300 times",
     bought: "Windmill ready to build",
     price: 1500,
     reached: (p) => p.revolutions >= 300,
+  },
+  {
+    id: "extendAxle",
+    name: "Extend axle",
+    hint: "Buy the windmill and place 10 gears",
+    bought: "Tap a gear to extend its axle",
+    price: 2500,
+    reached: (p) => p.gears >= 10,
+    after: "windmill",
+  },
+  {
+    id: "chime",
+    name: "Chime",
+    hint: "Upgrade a gear to bronze",
+    bought: "Tap a gear to mount a chime on its axle",
+    price: 1200,
+    reached: (p) => p.topTier >= 2,
+  },
+  {
+    id: "lamp",
+    name: "Lamp",
+    hint: "Upgrade a gear to gold",
+    bought: "Tap a gear to mount a lamp on its axle",
+    price: 20000,
+    reached: (p) => p.topTier >= 6,
   },
 ];
 
@@ -69,7 +90,9 @@ export class Unlocks {
 
   /** Reveals every blueprint whose milestone is reached; returns the newly revealed ones. */
   update(p: Progress): Blueprint[] {
-    const fresh = BLUEPRINTS.filter((b) => !this.revealed.has(b.id) && b.reached(p));
+    const fresh = BLUEPRINTS.filter(
+      (b) => !this.revealed.has(b.id) && (!b.after || this.owned.has(b.after)) && b.reached(p),
+    );
     for (const b of fresh) this.revealed.add(b.id);
     return fresh;
   }

@@ -18,8 +18,22 @@ export const CRANK_TEETH = 16;
 
 /** Teeth on a windmill's built-in gear. */
 export const WINDMILL_TEETH = 20;
-/** Steady power a windmill supplies (constant until weather arrives, §7). */
+/** Steady power a windmill supplies at level 0 (constant until weather arrives, §7). */
 export const WINDMILL_OUTPUT = 6;
+/** Each windmill upgrade multiplies its output by this. */
+const WINDMILL_GROWTH = 1.6;
+const WINDMILL_UPGRADE_BASE = 400;
+const WINDMILL_UPGRADE_GROWTH = 2.5;
+export const MAX_WINDMILL_LEVEL = 12;
+
+export const windmillOutput = (level: number) => WINDMILL_OUTPUT * WINDMILL_GROWTH ** level;
+
+export function windmillUpgradeCost(level: number): number | null {
+  return level >= MAX_WINDMILL_LEVEL ? null : Math.ceil(WINDMILL_UPGRADE_BASE * WINDMILL_UPGRADE_GROWTH ** level);
+}
+
+/** What an axle-mounted machine draws at base speed. */
+export const MOUNT_DRAW = 0.4;
 
 /** What a crank's own gear draws, so a crank on its own still runs down. */
 const CRANK_DRAW = 0.5;
@@ -54,13 +68,17 @@ export function gearDraw(teeth: number, z: number, tier: number): number {
 
 export function pieceDraw(g: SolvedGear): number {
   if (g.type === "windmill") return 0;
+  if (g.type === "chime" || g.type === "lamp") return MOUNT_DRAW;
   return g.type === "crank" ? CRANK_DRAW : gearDraw(g.teeth, g.z, g.tier);
 }
 
 /** Steady supply from a network's windmills. */
 export function steadySupply(s: Solved, net: Network): number {
   let w = 0;
-  for (const id of net.generators) if (s.byId.get(id)!.type === "windmill") w += WINDMILL_OUTPUT;
+  for (const id of net.generators) {
+    const g = s.byId.get(id)!;
+    if (g.type === "windmill") w += windmillOutput(g.level);
+  }
   return w;
 }
 
