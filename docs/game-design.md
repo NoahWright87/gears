@@ -250,7 +250,8 @@ The data model should be relative and compact from day one, so share links fit i
   - `size`: tooth count, or the size class for fixed-size pieces.
 - Free-standing pieces store an absolute `x, y`.
 - Positions are recalculated from this data on load, so the saved layout is deterministic.
-- Save automatically to local storage. A **Share** button produces a compressed, URL-safe encoding of the whole machine.
+- Save automatically to local storage.
+- **Time away counts.** On return, the machine is run forward for the time you were gone (up to a week) and you get what it earned, as if the page had stayed open. A **Share** button produces a compressed, URL-safe encoding of the whole machine.
 - Viewing a shared link opens it **read-only**, with an option to start your own from a copy.
 
 ---
