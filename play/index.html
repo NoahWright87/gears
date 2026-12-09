@@ -48,6 +48,14 @@
             </button>
             <input type="range" id="volume" class="sound-ctl__volume" min="0" max="100" step="1" value="60" aria-label="Volume">
         </div>
+        <div id="viewerBar" class="mode-hint viewer-bar" role="status" hidden>
+            <span>Viewing a shared machine</span>
+            <button type="button" id="copyMachineBtn" class="mode-hint__cancel">Build from a copy</button>
+            <a href="/play/" class="mode-hint__cancel">My machine</a>
+        </div>
+        <button type="button" id="shareBtn" class="fit-btn share-btn" aria-label="Share a link to this machine" title="Share">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>
+        </button>
         <button type="button" id="fitBtn" class="fit-btn" aria-label="Fit machine to screen" title="Fit to screen">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/></svg>
         </button>

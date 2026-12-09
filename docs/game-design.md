@@ -1,6 +1,6 @@
 # Gears: Game Design
 
-Status: agreed in discussion. Phases 1–6 (§10) are built; the rest is not yet.
+Status: agreed in discussion. Phases 1–7 (§10) are built; the rest is not yet.
 
 ## What Gears is
 
@@ -291,7 +291,7 @@ Each phase leaves the game playable.
    - Windmill (constant output at first).
 6. **Machines** (done; a chime's pitch runs over three octaves of C major pentatonic, C4 for a 40-tooth gear up to A6 for a 6-tooth one. Mounts are drawn with their gear's layer so they read clearly, and they don't open the layer above)
    - Chime (with the pentatonic pitch mapping), lamp; mute and volume.
-7. **Saving and sharing**
+7. **Saving and sharing** (done; the game saves every few seconds and when the page is hidden. A share link carries only the machine, deflated into the URL hash. The viewer keeps cranks charged so the machine always runs, earns nothing and can't be built on. *Build from a copy* gives you the machine with the blueprints its pieces need, and starting cash)
    - Save locally; share links; read-only viewer.
 8. **Atmosphere**
    - Day/night, weather, wind-dependent windmill, solar, lightning.
