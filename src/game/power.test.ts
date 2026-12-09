@@ -11,6 +11,10 @@ import {
   gearDraw,
   stepPower,
   visualSpeed,
+  WINDMILL_OUTPUT,
+  WINDMILL_TEETH,
+  windmillOutput,
+  windmillUpgradeCost,
 } from "./power";
 
 const crank = (id: number, x: number): Piece => ({
@@ -106,6 +110,74 @@ describe("a crank's network", () => {
   it("leaves gears with no crank still", () => {
     const { speeds } = run([gear(0, -1, 24)].map((p) => ({ ...p, attach: { kind: "free" as const, x: 0, y: 0 } })), new Map(), 1);
     expect(speeds[0]).toBe(0);
+  });
+});
+
+const windmill = (id: number, x: number): Piece => ({
+  id,
+  type: "windmill",
+  teeth: WINDMILL_TEETH,
+  z: 0,
+  tier: 0,
+  attach: { kind: "free", x, y: 0 },
+  level: 0,
+});
+
+describe("a windmill's network", () => {
+  it("gets faster with each upgrade, and upgrades cost more each time", () => {
+    for (let l = 0; l < 5; l++) {
+      expect(windmillOutput(l + 1)).toBeGreaterThan(windmillOutput(l));
+      expect(windmillUpgradeCost(l + 1)!).toBeGreaterThan(windmillUpgradeCost(l)!);
+    }
+    const slow = run([windmill(0, 0), gear(1, 0, 40)], new Map(), 10).speeds[0];
+    const fast = run([{ ...windmill(0, 0), level: 3 } as Piece, gear(1, 0, 40)], new Map(), 10).speeds[0];
+    expect(fast).toBeGreaterThan(slow * 3);
+  });
+
+  it("runs at supply ÷ demand, above 1× when there's wind to spare", () => {
+    const pieces = [windmill(0, 0), gear(1, 0, 16)];
+    const { s, speeds } = run(pieces, new Map(), 10);
+    const need = demand(s, s.networks[0]);
+    expect(need).toBeLessThan(WINDMILL_OUTPUT);
+    expect(speeds[0]).toBeCloseTo(WINDMILL_OUTPUT / need, 6);
+    expect(speeds[0]).toBeGreaterThan(1);
+  });
+
+  it("slows with more gears but never stops", () => {
+    const pieces = [windmill(0, 0), gear(1, 0, 40), gear(2, 1, 40), gear(3, 2, 40), gear(4, 3, 40)];
+    const { speeds } = run(pieces, new Map(), 10);
+    expect(speeds[0]).toBeGreaterThan(0);
+    expect(speeds[0]).toBeLessThan(1);
+  });
+
+  it("leaves a crank's battery alone when the wind covers demand", () => {
+    const pieces: Piece[] = [
+      windmill(0, 0),
+      gear(1, 0, 16),
+      { ...crank(2, 0), attach: { kind: "mesh", parent: 1, angle: Math.PI / 2 } },
+    ];
+    const energy = new Map([[2, 30]]);
+    run(pieces, energy, 5);
+    expect(energy.get(2)).toBe(30);
+  });
+
+  it("lets a crank cover only the shortfall, at 1×", () => {
+    const pieces: Piece[] = [
+      windmill(0, 0),
+      gear(1, 0, 40),
+      gear(2, 1, 40),
+      gear(3, 2, 40),
+      gear(4, 3, 40),
+      { ...crank(5, 0), attach: { kind: "mesh", parent: 4, angle: Math.PI / 2 } },
+    ];
+    const s = solve(pieces);
+    expect(s.networks).toHaveLength(1);
+    const energy = new Map([[5, 1000]]);
+    const { speeds } = run(pieces, energy, 6);
+    expect(speeds[0]).toBe(1);
+    const shortfall = demand(s, s.networks[0]) - WINDMILL_OUTPUT;
+    expect(shortfall).toBeGreaterThan(0);
+    expect(1000 - energy.get(5)!).toBeCloseTo(shortfall * 6, 1);
   });
 });
 

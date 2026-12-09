@@ -41,16 +41,43 @@ export type CrankPiece = PieceBase & {
   batteryLevel: number;
 };
 
+/**
+ * A windmill (§6): a tower three layers tall with a built-in gear at its base.
+ * It gives a steady flow of power, with no tapping.
+ */
+export type WindmillPiece = PieceBase & {
+  type: "windmill";
+  /** Upgrade level: bigger sails, more power. */
+  level: number;
+};
+
+/**
+ * A machine on a gear's axle, one layer up (§6). It turns with the gear and
+ * reacts once per revolution: a chime rings, a lamp flashes. `teeth` only
+ * sets its footprint; it has no teeth to mesh with.
+ */
+export type MountPiece = PieceBase & { type: "chime" | "lamp" };
+
 /** Pieces in placement order; a piece's parent always comes before it. */
-export type Piece = GearPiece | CrankPiece;
+export type Piece = GearPiece | CrankPiece | WindmillPiece | MountPiece;
+
+/** Pieces that make power rather than cash. */
+export const isGenerator = (p: { type: Piece["type"] }) => p.type === "crank" || p.type === "windmill";
+
+/** Axle-mounted machines. */
+export const isMount = (p: { type: Piece["type"] }): p is MountPiece => p.type === "chime" || p.type === "lamp";
+
+/** Whether a piece has teeth other gears can mesh with. */
+export const meshes = (p: { type: Piece["type"] }) => !isMount(p);
 
 /**
  * How many layers a piece takes up, from its own layer upward (§3). A gear
  * takes one. A crank's handle sticks up into the layer above, so nothing can
- * be built over it there.
+ * be built over it there. A windmill's tower and sails take two layers above
+ * its base.
  */
 export function pieceHeight(p: { type: Piece["type"] }): number {
-  return p.type === "crank" ? 2 : 1;
+  return p.type === "windmill" ? 3 : p.type === "crank" ? 2 : 1;
 }
 
 /**
@@ -59,7 +86,7 @@ export function pieceHeight(p: { type: Piece["type"] }): number {
  */
 export function topLayer(pieces: readonly Piece[]): number {
   let top = 0;
-  for (const p of pieces) top = Math.max(top, p.z);
+  for (const p of pieces) if (!isMount(p)) top = Math.max(top, p.z);
   return top;
 }
 
@@ -80,7 +107,7 @@ export type Network = {
   anchor: number;
   /** True when the network has at least one generator. */
   powered: boolean;
-  /** Generators (cranks) in the network. */
+  /** Generators (cranks and windmills) in the network. */
   generators: number[];
   members: number[];
 };
@@ -152,7 +179,7 @@ export function solve(pieces: readonly Piece[]): Solved {
   for (const layer of byLayer.values()) {
     for (let i = 0; i < layer.length; i++) {
       for (let j = i + 1; j < layer.length; j++) {
-        if (contact(layer[i], layer[j]) === "mesh") link(layer[i].id, layer[j].id, "mesh");
+        if (meshes(layer[i]) && meshes(layer[j]) && contact(layer[i], layer[j]) === "mesh") link(layer[i].id, layer[j].id, "mesh");
       }
     }
   }
@@ -160,7 +187,6 @@ export function solve(pieces: readonly Piece[]): Solved {
   // Networks: connected groups. Speeds follow from the anchor: shared axles
   // turn together, meshing gears turn the other way at the tooth ratio.
   const networks: Network[] = [];
-  const isGenerator = (g: SolvedGear) => g.type === "crank";
   const ordered = [...list].sort((a, b) => Number(isGenerator(b)) - Number(isGenerator(a)));
   for (const start of ordered) {
     if (start.network !== -1) continue;

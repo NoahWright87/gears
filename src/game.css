@@ -136,6 +136,77 @@ body.gears-game {
   .crank.is-flat .crank-battery-track { animation: none; stroke: color-mix(in srgb, var(--power) 55%, transparent); }
 }
 
+/* Windmill: a pale timber tower with canvas sails, standing three layers tall. */
+.windmill .gear-path { fill: #a98b62; stroke: #5e4a30; }
+.windmill-hub { fill: #5e4a30; }
+.windmill-tower { fill: #cbb48f; stroke: #5e4a30; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.windmill-sails path { fill: #f1e9d8; stroke: #5e4a30; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.windmill-sails circle { fill: #5e4a30; }
+/* Parts above the focus never catch taps meant for the layer you're on. */
+.windmill-upper { pointer-events: none; }
+
+/* Chime: a brass bell; its striker arm turns with the axle. A ripple shows each ring. */
+.chime-bell { fill: #c9a23f; stroke: #6b5217; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.chime-bell-inner { fill: #8f6f22; }
+.chime-arm { stroke: #3b3020; stroke-linecap: round; }
+.chime-striker { fill: #3b3020; }
+.chime-ripple { fill: none; stroke: #e7c45a; stroke-width: 2; vector-effect: non-scaling-stroke; opacity: 0; pointer-events: none; transform-box: fill-box; transform-origin: center; }
+.chime-ripple.is-ringing { animation: chimeRing 0.9s ease-out; }
+@keyframes chimeRing {
+  from { opacity: 0.9; transform: scale(1); }
+  to { opacity: 0; transform: scale(2.2); }
+}
+
+/* Lamp: a bulb in the gear's material color, flashing once per turn. */
+.lamp-bulb { stroke: rgba(255, 255, 255, 0.85); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.lamp-shutter { fill: rgba(0, 0, 0, 0.35); }
+.lamp-glow { pointer-events: none; filter: blur(6px); }
+@media (prefers-reduced-motion: reduce) {
+  .chime-ripple.is-ringing { animation: none; }
+}
+
+/* Mute and volume, top left of the board. */
+.sound-ctl {
+  position: absolute;
+  z-index: 2;
+  top: var(--spacing-md);
+  left: var(--spacing-md);
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  padding: 0.25rem 0.6rem 0.25rem 0.25rem;
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--board) 85%, transparent);
+}
+.sound-ctl__mute {
+  width: 2.25rem;
+  height: 2.25rem;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+}
+.sound-ctl__mute:hover { background: color-mix(in srgb, var(--foreground) 10%, transparent); }
+.sound-ctl__mute:focus-visible { outline: 3px solid var(--warning, #eab308); outline-offset: 2px; }
+.sound-ctl__mute svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sound-ctl__mute .cross { display: none; }
+.sound-ctl__mute.is-muted .wave { display: none; }
+.sound-ctl__mute.is-muted .cross { display: inline; }
+.sound-ctl__volume { width: 6rem; accent-color: var(--primary); }
+
+/* Short messages: a blueprint revealed or bought, or what a locked one needs. */
+.toast { top: auto; bottom: var(--spacing-md); pointer-events: none; }
+
+/* Blueprints in the build menu: a silhouette until revealed, then a dashed "for sale" outline. */
+.build-item.is-locked { opacity: 0.55; cursor: help; }
+.build-item.is-locked .hud-btn__icon { fill: currentColor; stroke: none; opacity: 0.6; }
+.build-item.is-locked .hud-btn__label { visibility: hidden; }
+.build-item.is-blueprint { border-style: dashed; border-color: var(--warning, #eab308); }
+.build-item[hidden] { display: none; }
+
 /* Fit-to-screen button, floating over the board */
 .fit-btn {
   position: absolute;

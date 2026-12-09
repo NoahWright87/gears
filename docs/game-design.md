@@ -1,6 +1,6 @@
 # Gears: Game Design
 
-Status: agreed in discussion. Phases 1–4 (§10) are built; the rest is not yet.
+Status: agreed in discussion. Phases 1–6 (§10) are built; the rest is not yet.
 
 ## What Gears is
 
@@ -174,8 +174,8 @@ Starting milestone table (numbers to tune):
 | Milestone                     | Reveals          |
 | ----------------------------- | ---------------- |
 | 5 gears placed                | Crank upgrades   |
-| 10 gears placed               | Extend axle      |
-| 1,000 total revolutions       | Windmill         |
+| 300 total revolutions         | Windmill         |
+| 10 gears placed, after buying the windmill | Extend axle |
 | First gear upgraded to bronze | Chime            |
 | Reach layer 3                 | Sideways gear    |
 | 3 separate networks           | Belt             |
@@ -286,10 +286,10 @@ Each phase leaves the game playable.
 4. **Depth** (done; the crank is the first tall piece: its handle blocks the layer above)
    - Extend axle; layer focus with blur and parallax.
    - Pieces with a height range, blocking layers they occupy.
-5. **Progression**
+5. **Progression** (done; blueprints so far: crank upgrades, windmill, extend axle (revealed only once the windmill is bought), chime, lamp. Windmills upgrade with bigger sails, 1.6× output a level. The rest of the §5 table joins with its pieces. A windmill's surplus isn't stored yet; that's the spring's job)
    - Milestones reveal blueprints, cash buys them.
    - Windmill (constant output at first).
-6. **Machines**
+6. **Machines** (done; a chime's pitch runs over three octaves of C major pentatonic, C4 for a 40-tooth gear up to A6 for a 6-tooth one. Mounts are drawn with their gear's layer so they read clearly, and they don't open the layer above)
    - Chime (with the pentatonic pitch mapping), lamp; mute and volume.
 7. **Saving and sharing**
    - Save locally; share links; read-only viewer.

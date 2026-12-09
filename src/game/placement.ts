@@ -7,6 +7,7 @@
 import { FREE_TEETH, MAX_TEETH, MIN_TEETH, gearCost, gearDims, type GearDims } from "./geometry";
 import {
   contact,
+  meshes,
   phaseFrom,
   pieceHeight,
   propagatePhases,
@@ -50,7 +51,7 @@ const mod = (a: number, n: number) => ((a % n) + n) % n;
 export function evaluateSpot(
   s: Solved,
   angles: ReadonlyMap<number, number>,
-  spot: Point & { teeth: number; z: number; height?: number },
+  spot: Point & { teeth: number; z: number; height?: number; meshes?: boolean },
   attach: Attach,
 ): Candidate | null {
   const dims = gearDims(spot.teeth, spot.z);
@@ -64,7 +65,8 @@ export function evaluateSpot(
     if (g.z === spot.z) {
       // Same base layer: gears mesh or collide.
       const c = contact(me, g);
-      if (c === "collide") return null;
+      // Machines have no teeth: touching one is as bad as overlapping it.
+      if (c === "collide" || (c === "mesh" && (spot.meshes === false || !meshes(g)))) return null;
       if (c === "mesh") contacts.push(g);
     } else if (Math.hypot(g.x - spot.x, g.y - spot.y) < g.rOuter + dims.rOuter) {
       // One of them reaches up into the other's layer and is in the way.
@@ -168,6 +170,21 @@ function stackOn(s: Solved, angles: ReadonlyMap<number, number>, parent: SolvedG
   return null;
 }
 
+/** Footprint of an axle-mounted machine (chime, lamp). */
+export const MOUNT_TEETH = 8;
+
+/** Where a machine would sit on this gear's axle, or null if it can't. */
+export function mountSpot(s: Solved, angles: ReadonlyMap<number, number>, id: number): Candidate | null {
+  const g = s.byId.get(id);
+  if (!g || g.type !== "gear" || s.axleParents.has(id)) return null;
+  return evaluateSpot(
+    s,
+    angles,
+    { x: g.x, y: g.y, teeth: MOUNT_TEETH, z: g.z + 1, meshes: false },
+    { kind: "axle", parent: id },
+  );
+}
+
 /** Whether a gear could be stacked on this gear's axle at all. */
 export function canExtendAxle(s: Solved, angles: ReadonlyMap<number, number>, id: number): boolean {
   const g = s.byId.get(id);
@@ -259,7 +276,7 @@ export function findPlacement(
 
 /**
  * Adds candidate `c` to the machine as piece `id` (a gear of material `tier`,
- * or a crank), returning the new solved state. `angles` is updated: the new
+ * a crank or a windmill), returning the new solved state. `angles` is updated: the new
  * piece gets its starting rotation, and any other network it just joined
  * turns to line its teeth up.
  */
@@ -273,7 +290,13 @@ export function applyPlacement(
   type: Piece["type"] = "gear",
 ): Solved {
   const base = { id, teeth: c.teeth, z: c.z, attach: c.attach };
-  pieces.push(type === "crank" ? { ...base, type, tier: 0, tapLevel: 0, batteryLevel: 0 } : { ...base, type, tier });
+  pieces.push(
+    type === "crank"
+      ? { ...base, type, tier: 0, tapLevel: 0, batteryLevel: 0 }
+      : type === "windmill"
+        ? { ...base, type, tier: 0, level: 0 }
+        : { ...base, type, tier },
+  );
   const after = solve(pieces);
   angles.set(id, c.angle);
   const refNet = c.refId !== undefined ? before.byId.get(c.refId)?.network : undefined;
