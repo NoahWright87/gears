@@ -2,6 +2,9 @@
 
 ## WIP
 
+- Game: your machine saves itself in the browser, so it's still there when you come back.
+- Game: the machine keeps running while you're away, like an idle game. Come back (or return to a background tab) and it has earned what it would have: windmills keep turning, crank batteries run down and then the gears coast to a stop. A note says how long you were gone and what it made. Time away counts up to a week.
+- Game: a Share button (under Fit) copies a link to your machine. Opening it shows the machine running, watch-only, with buttons to build from a copy or go back to your own.
 - Game: layers are reached by building, not bought. Tap a gear and choose **Extend axle**: the view moves up a layer and you size a new gear on that axle by moving out from it, then tap to place. Esc or Cancel backs out. The layer buttons go as high as you've built.
 - Game: depth. Layers below the one in focus are darker, softer and slightly smaller, and move less when you pan (parallax). Layers above are see-through. The focused layer, when raised, casts a shadow.
 - Game: pieces can be taller than one layer. A crank's handle takes up the layer above it, so nothing is built over it there.
