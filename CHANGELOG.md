@@ -2,6 +2,8 @@
 
 ## WIP
 
+- Game: your machine saves itself in the browser, so it's still there when you come back.
+- Game: a Share button (under Fit) copies a link to your machine. Opening it shows the machine running, watch-only, with buttons to build from a copy or go back to your own.
 - Game: layers are reached by building, not bought. Tap a gear and choose **Extend axle**: the view moves up a layer and you size a new gear on that axle by moving out from it, then tap to place. Esc or Cancel backs out. The layer buttons go as high as you've built.
 - Game: depth. Layers below the one in focus are darker, softer and slightly smaller, and move less when you pan (parallax). Layers above are see-through. The focused layer, when raised, casts a shadow.
 - Game: pieces can be taller than one layer. A crank's handle takes up the layer above it, so nothing is built over it there.
