@@ -238,6 +238,16 @@ body.gears-game {
   stroke-linejoin: round;
 }
 
+/* Share sits under Fit */
+.share-btn { top: calc(var(--spacing-sm) * 2 + 2.75rem); }
+
+/* Viewing someone else's machine: no building, just watching. */
+.viewer-bar a { text-decoration: none; }
+.is-viewer .hud__build,
+.is-viewer .share-btn,
+.is-viewer .gear-popover__actions { display: none; }
+.is-viewer .hud__funds { visibility: hidden; }
+
 /* Floating score text */
 .floating-score {
   font-family: var(--font-family-heading);

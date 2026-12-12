@@ -40,10 +40,13 @@ import {
   windmillUpgradeCost,
 } from "./power";
 import { Unlocks, blueprint, type BlueprintId } from "./unlocks";
+import { SAVE_KEY, blueprintsFor, decodeShare, deserialize, encodeShare, serialize } from "./save";
 
 // --- Tuning ---------------------------------------------------------------
 
 const STARTING_SCORE = 500;
+/** How often the game saves itself, besides when the page is hidden. */
+const AUTOSAVE_MS = 5000;
 /** Building a windmill: base × growth^(windmills already built). */
 const WINDMILL_BASE_COST = 500;
 const WINDMILL_COST_GROWTH = 3;
@@ -104,6 +107,9 @@ const crankCostEl = byId("crankCost");
 const toastEl = byId("toast");
 const muteBtn = byId<HTMLButtonElement>("muteBtn");
 const volumeEl = byId<HTMLInputElement>("volume");
+const shareBtn = byId<HTMLButtonElement>("shareBtn");
+const viewerBar = byId("viewerBar");
+const copyMachineBtn = byId<HTMLButtonElement>("copyMachineBtn");
 
 // --- State ----------------------------------------------------------------
 
@@ -115,7 +121,7 @@ const pieces: Piece[] = [
 let nextId = 2;
 let solved: Solved = solve(pieces);
 /** Current rotation of each gear, in degrees. */
-const angles = initialPhases(solved);
+let angles = initialPhases(solved);
 /** Degrees turned (at true speed) since the gear last paid out. */
 const turned = new Map<number, number>();
 /** Energy in each crank's battery. The first starts half full so the machine is moving. */
@@ -139,6 +145,8 @@ let hoveredId: number | null = null;
 let viewLayer = 0;
 /** Gear whose axle is being extended (§3), or null when building normally. */
 let extendFrom: number | null = null;
+/** Looking at someone's shared machine: watch only, nothing is built or saved. */
+let viewOnly = false;
 
 /** Screen-space camera: screen = world * zoom + (x, y). */
 const cam = { x: 0, y: 0, zoom: 1 };
@@ -596,6 +604,7 @@ function hidePreview() {
 /** Shows where a gear would go for this world point; returns the candidate or null. */
 /** The spot the selected build piece would go for world point p, with its price. */
 function candidateAt(p: { x: number; y: number }): Candidate | null {
+  if (viewOnly) return null;
   if (extendFrom !== null) return findPlacement(solved, angles, p, viewLayer, { axleOf: extendFrom });
   if (buildPiece === "crank") {
     const c = findPlacement(solved, angles, p, viewLayer, { teeth: CRANK_TEETH, height: pieceHeight({ type: "crank" }) });
@@ -1245,7 +1254,7 @@ showSound();
 // Cheat: hold X to multiply funds by 10.
 let xHeld = false;
 window.addEventListener("keydown", (e) => {
-  if (e.key.toLowerCase() !== "x" || xHeld) return;
+  if (e.key.toLowerCase() !== "x" || xHeld || viewOnly) return;
   xHeld = true;
   addScore(score * 9);
 });
@@ -1262,6 +1271,7 @@ function frame(now: number) {
   const dtSec = Math.min(0.1, (now - lastFrame) / 1000);
   const dt = dtSec * 60; // frames at 60 fps
   lastFrame = now;
+  if (viewOnly) for (const p of pieces) if (p.type === "crank") energy.set(p.id, crankCapacity(p.batteryLevel));
   stepPower(solved, energy, speeds, dtSec);
   const visual = speeds.map(visualSpeed);
   for (const g of solved.list) {
@@ -1291,6 +1301,7 @@ function frame(now: number) {
       revolutions += turns;
       milestoneDue = true;
       const points = earnPerTurn(g.teeth, g.z, g.tier) * turns;
+      if (viewOnly) continue;
       addScore(points);
       if (g.z === viewLayer) spawnFloatingText(g.x, g.y, `+${formatScore(points)}`);
     }
@@ -1317,15 +1328,127 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 
-// --- Start ----------------------------------------------------------------
+// --- Saving and sharing (§8) ---------------------------------------------
 
-new ResizeObserver(handleResize).observe(svg);
-handleResize();
-fitView();
-render();
-addScore(0);
-checkMilestones();
-requestAnimationFrame(frame);
+/** Replaces the machine with a loaded one and starts it from rest. */
+function loadMachine(next: Piece[]) {
+  pieces.splice(0, pieces.length, ...next);
+  nextId = Math.max(...next.map((p) => p.id)) + 1;
+  solved = solve(pieces);
+  angles = initialPhases(solved);
+  speeds = [];
+  turned.clear();
+  mountTurn.clear();
+  energy.clear();
+  for (const p of pieces) if (p.type === "crank") energy.set(p.id, 0);
+}
+
+function saveGame() {
+  if (viewOnly) return;
+  try {
+    localStorage.setItem(
+      SAVE_KEY,
+      serialize({ pieces, score, revolutions, energy: [...energy], revealed: [...unlocks.revealed], owned: [...unlocks.owned] }),
+    );
+  } catch {
+    // Storage full or blocked: keep playing, just unsaved.
+  }
+}
+
+function loadSave(): boolean {
+  let text: string | null = null;
+  try {
+    text = localStorage.getItem(SAVE_KEY);
+  } catch {
+    return false;
+  }
+  const data = deserialize(text);
+  if (!data) return false;
+  loadMachine(data.pieces);
+  for (const [id, e] of data.energy) energy.set(id, e);
+  score = data.score;
+  revolutions = data.revolutions;
+  for (const id of data.revealed) unlocks.revealed.add(id);
+  for (const id of data.owned) unlocks.owned.add(id);
+  return true;
+}
+
+async function share() {
+  const url = `${location.origin}${location.pathname}#m=${await encodeShare(pieces)}`;
+  if (navigator.share && matchMedia("(pointer: coarse)").matches) {
+    try {
+      await navigator.share({ title: "My Gears machine", url });
+      return;
+    } catch {
+      // Cancelled or unsupported: fall through to copying.
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    toast("Link copied. Anyone with it can watch your machine.");
+  } catch {
+    prompt("Copy this link to share your machine:", url);
+  }
+}
+
+/** Swaps your own machine for a copy of the shared one. Progress beyond the machine starts fresh. */
+function copySharedMachine() {
+  let hasOwn = false;
+  try {
+    hasOwn = localStorage.getItem(SAVE_KEY) !== null;
+  } catch {
+    // no storage
+  }
+  if (hasOwn && !confirm("Replace your machine with a copy of this one? Your current machine will be gone.")) return;
+  viewOnly = false;
+  document.body.classList.remove("is-viewer");
+  viewerBar.hidden = true;
+  history.replaceState(null, "", location.pathname);
+  for (const p of pieces) if (p.type === "crank") energy.set(p.id, crankCapacity(p.batteryLevel) / 2);
+  score = STARTING_SCORE;
+  revolutions = 0;
+  unlocks.revealed.clear();
+  unlocks.owned.clear();
+  for (const id of blueprintsFor(pieces)) {
+    unlocks.revealed.add(id);
+    unlocks.owned.add(id);
+  }
+  saveGame();
+  addScore(0);
+  render();
+  checkMilestones();
+  toast("This machine is yours now. Keep building!");
+}
+
+shareBtn.addEventListener("click", () => void share());
+copyMachineBtn.addEventListener("click", copySharedMachine);
+setInterval(saveGame, AUTOSAVE_MS);
+document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && saveGame());
+window.addEventListener("pagehide", saveGame);
+window.addEventListener("hashchange", () => location.reload());
+
+async function start() {
+  const code = new URLSearchParams(location.hash.slice(1)).get("m");
+  const shared = code ? await decodeShare(code) : null;
+  if (shared) {
+    viewOnly = true;
+    document.body.classList.add("is-viewer");
+    viewerBar.hidden = false;
+    loadMachine(shared);
+  } else {
+    if (code) history.replaceState(null, "", location.pathname);
+    loadSave();
+  }
+  new ResizeObserver(handleResize).observe(svg);
+  handleResize();
+  fitView();
+  render();
+  addScore(0);
+  checkMilestones();
+  requestAnimationFrame(frame);
+  if (code && !shared) toast("That link didn't hold a machine, so here's yours.");
+}
+void start();
 
 // Exposed for debugging in the console.
 Object.assign(window, {
