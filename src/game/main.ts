@@ -40,6 +40,7 @@ import {
   windmillUpgradeCost,
 } from "./power";
 import { Unlocks, blueprint, type BlueprintId } from "./unlocks";
+import { catchUp } from "./offline";
 import { SAVE_KEY, blueprintsFor, decodeShare, deserialize, encodeShare, serialize } from "./save";
 
 // --- Tuning ---------------------------------------------------------------
@@ -208,12 +209,24 @@ const mountCost = (type: "chime" | "lamp") =>
   Math.ceil(MOUNT_BASE_COST[type] * MOUNT_COST_GROWTH ** pieces.filter((p) => p.type === type).length);
 const windmillCost = () => Math.ceil(WINDMILL_BASE_COST * WINDMILL_COST_GROWTH ** windmillsBuilt());
 
+/** Messages waiting their turn, so one never hides another. */
+const toasts: string[] = [];
 let toastTimer = 0;
 function toast(text: string) {
+  if (toasts.includes(text) || (toastTimer !== 0 && toastEl.textContent === text)) return;
+  toasts.push(text);
+  if (toastTimer === 0) nextToast();
+}
+function nextToast() {
+  const text = toasts.shift();
+  if (text === undefined) {
+    toastEl.hidden = true;
+    toastTimer = 0;
+    return;
+  }
   toastEl.textContent = text;
   toastEl.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => (toastEl.hidden = true), TOAST_MS);
+  toastTimer = window.setTimeout(nextToast, TOAST_MS);
 }
 
 /** Reveals any blueprints whose milestones have just been reached. */
@@ -1348,7 +1361,16 @@ function saveGame() {
   try {
     localStorage.setItem(
       SAVE_KEY,
-      serialize({ pieces, score, revolutions, energy: [...energy], revealed: [...unlocks.revealed], owned: [...unlocks.owned] }),
+      serialize({
+        pieces,
+        score,
+        revolutions,
+        energy: [...energy],
+        revealed: [...unlocks.revealed],
+        owned: [...unlocks.owned],
+        speeds,
+        savedAt: Date.now(),
+      }),
     );
   } catch {
     // Storage full or blocked: keep playing, just unsaved.
@@ -1370,8 +1392,43 @@ function loadSave(): boolean {
   revolutions = data.revolutions;
   for (const id of data.revealed) unlocks.revealed.add(id);
   for (const id of data.owned) unlocks.owned.add(id);
+  speeds = solved.networks.map((n) => data.speeds[n.id] ?? 0);
+  makeUpTime((Date.now() - data.savedAt) / 1000);
   return true;
 }
+
+/** Shortest time away worth a "while you were away" note. */
+const AWAY_NOTE_SEC = 30;
+
+/**
+ * The machine kept running while you were gone: run it forward, pay out what
+ * it earned and say so.
+ */
+function makeUpTime(seconds: number) {
+  if (viewOnly || seconds <= 0) return;
+  const away = catchUp(solved, energy, speeds, seconds);
+  revolutions += Math.floor(away.revolutions);
+  score += away.cash;
+  if (seconds >= AWAY_NOTE_SEC && away.cash >= 1) {
+    toast(`While you were away (${formatDuration(seconds)}), your machine earned ${formatScore(away.cash)} pts.`);
+  }
+}
+
+// A hidden tab stops animating, so make up that time when it comes back.
+let hiddenAt: number | null = null;
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") {
+    hiddenAt = Date.now();
+    return;
+  }
+  if (hiddenAt === null) return;
+  makeUpTime((Date.now() - hiddenAt) / 1000);
+  hiddenAt = null;
+  lastFrame = performance.now();
+  addScore(0);
+  updateBatteries();
+  checkMilestones();
+});
 
 async function share() {
   const url = `${location.origin}${location.pathname}#m=${await encodeShare(pieces)}`;

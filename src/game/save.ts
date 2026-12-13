@@ -23,6 +23,10 @@ export type SaveData = {
   energy: Array<[number, number]>;
   revealed: BlueprintId[];
   owned: BlueprintId[];
+  /** Each network's speed when saved, by network id. */
+  speeds: number[];
+  /** When it was saved (ms since 1970), so time away can be made up. */
+  savedAt: number;
 };
 
 // --- Validation -------------------------------------------------------------
@@ -103,6 +107,8 @@ export function deserialize(text: string | null): SaveData | null {
     energy,
     revealed: list(raw.revealed),
     owned: list(raw.owned),
+    speeds: Array.isArray(raw.speeds) ? raw.speeds.map((v) => (isNum(v) && v >= 0 ? v : 0)) : [],
+    savedAt: isNum(raw.savedAt) ? raw.savedAt : Date.now(),
   };
 }
 

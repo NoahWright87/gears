@@ -12,7 +12,7 @@ const machine: Piece[] = [
 
 describe("local save", () => {
   it("round-trips the machine and progress", () => {
-    const data = { pieces: machine, score: 1234, revolutions: 99, energy: [[0, 40]] as [number, number][], revealed: ["chime" as const], owned: ["chime" as const] };
+    const data = { pieces: machine, score: 1234, revolutions: 99, energy: [[0, 40]] as [number, number][], revealed: ["chime" as const], owned: ["chime" as const], speeds: [1, 0.5], savedAt: 1700000000000 };
     expect(deserialize(serialize(data))).toEqual(data);
   });
 
